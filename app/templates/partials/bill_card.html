@@ -1,0 +1,109 @@
+{# Editable card for a read supplier bill (system design 7.2). Expects `scan`, `bill`. #}
+<form id="scan-body" data-keep-edits hx-post="/api/scan/{{ scan.id }}/confirm" hx-target="#scan-body" hx-swap="outerHTML"
+      hx-disabled-elt="find button[type=submit]" x-data="{ due: '{{ bill.due_date.isoformat() }}', changed: false }">
+  <div class="card overflow-hidden">
+    <div class="flex items-center gap-3 border-b border-line p-3" x-data="{ big: false }">
+      <button type="button" @click="big = !big" class="shrink-0 overflow-hidden rounded-xl border border-line" aria-label="Show the photo">
+        <img src="/api/scan/{{ scan.id }}/image" alt="Bill photo" class="h-16 w-14 object-cover">
+      </button>
+      <div class="min-w-0 flex-1">
+        <p class="text-[15px] font-bold text-ink-900">Bill padh liya{% if scan.used_fixture %}<span class="ml-1.5 shrink-0 rounded-full bg-[#EEF3F9] px-2 py-0.5 align-middle text-[11px] font-semibold text-ink-600" title="The AI was off or slow, so the recorded result for the sample is shown">Fixtures</span>{% endif %}</p>
+        <p class="mt-0.5 text-[12px] text-ink-600">Check karke save karein. Supplier dues mein jud jayega.</p>
+      </div>
+      <template x-teleport="body">
+        <div x-show="big" x-cloak @click="big = false" class="fixed inset-0 z-[70] grid place-items-center bg-black/85 p-3" role="dialog" aria-label="Photo">
+          <img src="/api/scan/{{ scan.id }}/image" alt="Bill photo, large" class="max-h-full max-w-full rounded-xl">
+        </div>
+      </template>
+    </div>
+
+    {% if bill.duplicate %}
+      <p class="flex items-start gap-2 bg-danger-50 px-4 py-2.5 text-[12px] font-semibold text-danger-ink">
+        <i data-lucide="circle-alert" class="mt-0.5 h-4 w-4 shrink-0"></i>
+        {{ bill.supplier_name }} ka bill no. {{ bill.bill_number }} pehle se save hai.
+      </p>
+    {% endif %}
+    {% if bill.reasons %}
+      <div class="flex flex-wrap gap-1 px-4 pt-3">
+        {% for reason in bill.reasons %}
+          <span class="rounded-full bg-warning-50 px-2 py-0.5 text-[11px] font-semibold text-warning-ink ring-1 ring-warning/40">{{ reason }}</span>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="space-y-3 p-4">
+      <div>
+        <label for="supplier_name" class="flex items-center justify-between text-[12px] font-semibold text-ink-600">
+          Supplier
+          {% if bill.supplier_id %}
+            <span class="rounded-full bg-[#EEF3F9] px-2 py-0.5 text-[11px] text-ink-600">Pehle se hai</span>
+          {% else %}
+            <span class="rounded-full bg-brand-sky-50 px-2 py-0.5 text-[11px] text-brand-sky-ink">New supplier</span>
+          {% endif %}
+        </label>
+        <input id="supplier_name" name="supplier_name" value="{{ bill.supplier_name }}" required minlength="2" maxlength="80"
+               class="mt-1 h-11 w-full rounded-xl border border-line bg-white px-3 text-[15px] font-bold text-ink-900 {{ 'cell-unsure' if bill.supplier_flag }}">
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="amount" class="text-[12px] font-semibold text-ink-600">Total</label>
+          <div class="relative mt-1">
+            <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[15px] font-semibold text-ink-600">₹</span>
+            <input id="amount" name="amount" type="number" inputmode="numeric" min="1" max="1000000" step="1" required
+                   value="{{ bill.amount or '' }}"
+                   class="num h-11 w-full rounded-xl border border-line bg-white pl-7 pr-3 text-[16px] font-extrabold text-ink-900 {{ 'cell-unsure' if bill.amount_flag }}">
+          </div>
+        </div>
+        <div>
+          <label for="bill_number" class="text-[12px] font-semibold text-ink-600">Bill no.</label>
+          <input id="bill_number" name="bill_number" value="{{ bill.bill_number or '' }}" maxlength="30"
+                 class="mt-1 h-11 w-full rounded-xl border border-line bg-white px-3 text-[15px] font-semibold text-ink-900">
+        </div>
+        <div>
+          <label for="bill_date" class="text-[12px] font-semibold text-ink-600">Bill date</label>
+          <input id="bill_date" name="bill_date" type="date" required value="{{ bill.bill_date.isoformat() }}" max="{{ today.isoformat() }}"
+                 class="mt-1 h-11 w-full rounded-xl border border-line bg-white px-2 text-[14px] font-semibold text-ink-900 {{ 'cell-unsure' if bill.date_flag }}">
+        </div>
+        <div>
+          <label for="due_date" class="text-[12px] font-semibold text-ink-600">Due date</label>
+          <input id="due_date" name="due_date" type="date" required x-model="due" @input="changed = true"
+                 class="mt-1 h-11 w-full rounded-xl border border-line bg-white px-2 text-[14px] font-semibold text-ink-900 {{ 'cell-unsure' if bill.due_assumed }}">
+        </div>
+      </div>
+
+      {% if bill.due_assumed %}
+        <p x-show="!changed" class="flex items-center gap-1.5 text-[12px] font-semibold text-warning-ink">
+          <i data-lucide="calendar-clock" class="h-4 w-4"></i> Due date assumed (bill date + 15 din). Change?
+        </p>
+      {% endif %}
+
+      {% if bill.items %}
+        <details class="rounded-xl bg-canvas px-3 py-2">
+          <summary class="cursor-pointer text-[12px] font-semibold text-ink-600">{{ bill.items | length }} items{% if bill.items_total %} · jod {{ bill.items_total | inr }}{% endif %}</summary>
+          <ul class="mt-2 space-y-1">
+            {% for item in bill.items %}
+              <li class="flex justify-between gap-3 text-[13px]">
+                <span class="min-w-0 truncate text-ink-900">{{ item.name }}</span>
+                <span class="num shrink-0 font-semibold text-ink-900">{{ item.amount | inr if item.amount else "" }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        </details>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="fixed bottom-[96px] left-1/2 z-30 w-[min(398px,calc(100%-32px))] -translate-x-1/2">
+    <button type="submit" {% if bill.duplicate %}disabled{% endif %}
+            class="flex h-[52px] w-full items-center justify-center gap-2 rounded-btn bg-brand-sky text-[16px] font-bold text-white shadow-card active:scale-[.99] disabled:opacity-50">
+      <i data-lucide="check" class="h-5 w-5"></i> Save bill
+    </button>
+  </div>
+  <div class="mt-2 pb-10 text-center">
+    <button type="button" hx-post="/api/scan/{{ scan.id }}/discard" hx-swap="none"
+            class="min-h-[44px] px-4 text-[13px] font-semibold text-ink-600 underline underline-offset-2">
+      Retake photo
+    </button>
+  </div>
+</form>

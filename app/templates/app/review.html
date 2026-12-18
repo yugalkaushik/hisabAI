@@ -1,0 +1,25 @@
+{% extends "app/layout.html" %}
+{% block title %}Questions · HisabAI{% endblock %}
+
+{% block content %}
+<header class="flex items-center gap-2 px-3 pb-2 pt-4">
+  <a href="/app" aria-label="Back to home" class="grid h-11 w-11 place-items-center rounded-full text-ink-900 hover:bg-white">
+    <i data-lucide="chevron-left" class="h-6 w-6"></i>
+  </a>
+  <h1 class="text-[17px] font-bold text-ink-900">Questions for you</h1>
+</header>
+<div class="space-y-3 px-4">
+  <p class="px-1 text-[13px] text-ink-600">When the AI is not sure, it asks you instead of guessing. Your answer is remembered.</p>
+  {% for task in tasks %}
+    {% include "partials/review_card.html" %}
+  {% else %}
+    <div class="card px-6 py-10 text-center">
+      <div class="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-success-50 text-success-ink">
+        <i data-lucide="check" class="h-6 w-6"></i>
+      </div>
+      <p class="mt-3 text-[15px] font-semibold text-ink-900">No questions right now</p>
+      <p class="mt-1 text-[13px] text-ink-600">The AI is sure about everything.</p>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

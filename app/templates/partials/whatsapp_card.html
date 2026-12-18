@@ -1,0 +1,17 @@
+<section id="whatsapp-card" class="card flex items-center gap-3 p-4">
+  <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl {{ 'bg-success-50 text-success-ink' if c.customer.whatsapp_opt_in else 'bg-[#EEF3F9] text-ink-600' }}">
+    <i data-lucide="message-circle" class="h-5 w-5"></i>
+  </span>
+  <div class="min-w-0 flex-1">
+    <p class="text-[14px] font-semibold text-ink-900">WhatsApp reminders</p>
+    <p class="text-[12px] font-medium text-ink-600">
+      {% if c.customer.whatsapp_opt_in %}Agreed at the counter{% elif c.customer.stopped %}Customer replied STOP{% else %}Ask: "WhatsApp pe yaad dila du?"{% endif %}
+    </p>
+  </div>
+  <button type="button" role="switch" aria-checked="{{ 'true' if c.customer.whatsapp_opt_in else 'false' }}"
+          aria-label="WhatsApp reminders for {{ c.customer.display_name }}"
+          hx-post="/app/khata/{{ c.customer.id }}/whatsapp" hx-target="#whatsapp-card" hx-swap="outerHTML"
+          class="relative h-8 w-14 shrink-0 rounded-full transition {{ 'bg-success' if c.customer.whatsapp_opt_in else 'bg-[#CBD5E1]' }}">
+    <span class="absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all {{ 'left-7' if c.customer.whatsapp_opt_in else 'left-1' }}"></span>
+  </button>
+</section>

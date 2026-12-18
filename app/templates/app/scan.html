@@ -1,0 +1,117 @@
+{% extends "app/layout.html" %}
+{% block title %}Click photo · HisabAI{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script src="/static/js/camera.js" defer></script>
+{% endblock %}
+
+{% block content %}
+<div x-data="cameraSheet({{ start | tojson | forceescape }})">
+  <header class="flex items-center gap-2 px-3 pb-2 pt-4">
+    <a href="/app" aria-label="Back to home" class="grid h-11 w-11 place-items-center rounded-full text-ink-900 hover:bg-white">
+      <i data-lucide="chevron-left" class="h-6 w-6"></i>
+    </a>
+    <h1 class="text-[17px] font-bold text-ink-900">Click photo</h1>
+  </header>
+
+  <div class="space-y-3 px-4">
+    <p class="px-1 text-[13px] text-ink-600">What are you photographing?</p>
+
+    <button type="button" @click="choose('khata')"
+            class="card flex w-full items-center gap-4 p-4 text-left active:scale-[.99]">
+      <span class="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-brand-sky-50 text-brand-sky-600">
+        <i data-lucide="notebook-pen" class="h-7 w-7"></i>
+      </span>
+      <span class="min-w-0 flex-1">
+        <span class="block text-[16px] font-bold text-ink-900">Khata page</span>
+        <span class="mt-0.5 block text-[13px] text-ink-600">Aaj ke udhaar aur jama ki list. Hindi, English, kuch bhi.</span>
+      </span>
+      <i data-lucide="chevron-right" class="h-5 w-5 text-ink-400"></i>
+    </button>
+
+    <button type="button" @click="choose('bill')"
+            class="card flex w-full items-center gap-4 p-4 text-left active:scale-[.99]">
+      <span class="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#EEF3F9] text-brand-navy">
+        <i data-lucide="receipt-text" class="h-7 w-7"></i>
+      </span>
+      <span class="min-w-0 flex-1">
+        <span class="block text-[16px] font-bold text-ink-900">Supplier bill</span>
+        <span class="mt-0.5 block text-[13px] text-ink-600">Distributor ka bill. Amount aur due date yaad rakhenge.</span>
+      </span>
+      <i data-lucide="chevron-right" class="h-5 w-5 text-ink-400"></i>
+    </button>
+
+    <div class="flex items-start gap-2.5 rounded-2xl bg-[#EEF3F9] px-3.5 py-3 text-[12px] font-medium text-ink-600">
+      <i data-lucide="shield-check" class="mt-0.5 h-4 w-4 shrink-0 text-brand-navy"></i>
+      <p>AI photo padhega, aap check karke save karenge. Aapke OK ke bina khata mein kuch nahi likha jayega.</p>
+    </div>
+  </div>
+
+  <!-- Native camera on phones, and the gallery everywhere -->
+  <input type="file" accept="image/*" capture="environment" class="hidden" x-ref="cameraInput" @change="fromFile($event)" aria-hidden="true" tabindex="-1">
+  <input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" x-ref="galleryInput" @change="fromFile($event)" aria-hidden="true" tabindex="-1">
+
+  <!-- Camera sheet -->
+  <section x-show="open" x-cloak x-transition.opacity.duration.200ms
+           class="absolute inset-0 z-[60] flex flex-col bg-[#05070C] text-white" role="dialog" aria-modal="true" :aria-label="title">
+    <div class="flex items-center justify-between px-3 pb-2 pt-9">
+      <button type="button" @click="close()" aria-label="Close camera" class="grid h-11 w-11 place-items-center rounded-full bg-white/10">
+        <i data-lucide="x" class="h-5 w-5"></i>
+      </button>
+      <p class="text-[15px] font-semibold" x-text="title"></p>
+      <span class="w-11"></span>
+    </div>
+
+    <div class="relative mx-3 flex-1 overflow-hidden rounded-[22px] bg-black">
+      <!-- Live preview -->
+      <video x-ref="video" x-show="mode === 'live'" autoplay playsinline muted class="absolute inset-0 h-full w-full object-cover"></video>
+      <div x-show="mode === 'live'" class="pointer-events-none absolute inset-0">
+        <div class="absolute inset-x-6 bottom-20 top-10 rounded-2xl border-2 border-white/70 shadow-[0_0_0_9999px_rgba(0,0,0,.35)]"></div>
+        <p class="absolute inset-x-0 top-3 text-center text-[13px] font-semibold text-white/90" x-text="kind === 'bill' ? 'Fit the bill inside' : 'Fit the page inside'"></p>
+      </div>
+
+      <!-- No camera: offer the phone camera and the gallery -->
+      <div x-show="mode === 'nocam'" class="absolute inset-0 grid place-items-center p-6 text-center">
+        <div>
+          <span class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-white/10"><i data-lucide="camera-off" class="h-7 w-7"></i></span>
+          <p class="mt-3 text-[15px] font-semibold" x-text="error"></p>
+          <p class="mt-1 text-[13px] text-white/70">Photo gallery se chuniye, ya phone ka camera kholiye.</p>
+          <div class="mt-4 grid gap-2">
+            <button type="button" @click="$refs.cameraInput.click()" class="h-12 rounded-btn bg-white text-[15px] font-bold text-ink-900">Open camera</button>
+            <button type="button" @click="$refs.galleryInput.click()" class="h-12 rounded-btn border border-white/40 text-[15px] font-bold">Upload from gallery</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Photo preview, then "reading" -->
+      <img x-show="mode === 'preview' || mode === 'sending'" :src="previewUrl" alt="Photo preview" class="absolute inset-0 h-full w-full object-contain">
+      <div x-show="mode === 'sending'" class="scan-shimmer pointer-events-none absolute inset-0"></div>
+      <p x-show="mode === 'sending'" class="absolute inset-x-0 bottom-5 text-center text-[15px] font-semibold" aria-live="polite">Padh raha hai...</p>
+    </div>
+
+    <!-- Controls -->
+    <div class="px-6 pb-8 pt-5">
+      <div x-show="mode === 'live' || mode === 'nocam'" class="flex items-center justify-between">
+        <button type="button" @click="$refs.galleryInput.click()" class="flex w-16 flex-col items-center gap-1 text-[11px] font-semibold text-white/85">
+          <span class="grid h-11 w-11 place-items-center rounded-full bg-white/10"><i data-lucide="image" class="h-5 w-5"></i></span>
+          Gallery
+        </button>
+        <button type="button" @click="capture()" :disabled="mode !== 'live'" aria-label="Take photo"
+                class="grid h-[76px] w-[76px] place-items-center rounded-full border-4 border-white/50 disabled:opacity-30">
+          <span class="h-[60px] w-[60px] rounded-full bg-white transition active:scale-90"></span>
+        </button>
+        <button type="button" @click="switchCamera()" :disabled="mode !== 'live'" class="flex w-16 flex-col items-center gap-1 text-[11px] font-semibold text-white/85 disabled:opacity-30">
+          <span class="grid h-11 w-11 place-items-center rounded-full bg-white/10"><i data-lucide="switch-camera" class="h-5 w-5"></i></span>
+          Switch
+        </button>
+      </div>
+      <div x-show="mode === 'preview'" class="grid grid-cols-2 gap-3">
+        <button type="button" @click="retake()" class="h-[52px] rounded-btn border border-white/40 text-[15px] font-bold">Retake</button>
+        <button type="button" @click="usePhoto()" class="h-[52px] rounded-btn bg-brand-sky text-[15px] font-bold text-white">Use photo</button>
+      </div>
+      <div x-show="mode === 'sending'" class="h-[52px]"></div>
+    </div>
+  </section>
+</div>
+{% endblock %}

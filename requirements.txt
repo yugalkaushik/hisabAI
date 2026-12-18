@@ -1,0 +1,14 @@
+fastapi
+uvicorn[standard]
+jinja2
+python-multipart
+sqlmodel
+httpx
+sarvamai
+rapidfuzz
+pillow
+sse-starlette
+pydantic-settings
+python-dotenv
+tzdata
+pytest

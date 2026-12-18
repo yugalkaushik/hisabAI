@@ -1,0 +1,30 @@
+{
+  "_note": "Recorded AI results used in fixtures mode, when a scan times out, or when the AI fails. 'TODAY' is replaced with today's date (now_ist). 'images' maps an image sha256 to a result; any other photo gets the sample page or bill (docs/context.md 5.1 and 5.2).",
+  "khata": {
+    "rows": [
+      {"name": "सुनीता आंटी", "name_latin": "Sunita aunty", "amount": 200, "kind": "UDHAAR", "date": "TODAY", "raw": "सुनीता आंटी 200", "confidence": 0.94},
+      {"name": "पप्पू चाय", "name_latin": "Pappu chai", "amount": 150, "kind": "UDHAAR", "date": "TODAY", "raw": "पप्पू चाय 150", "confidence": 0.92},
+      {"name": "Golu", "name_latin": "Golu", "amount": 90, "kind": "UDHAAR", "date": "TODAY", "raw": "Golu 90", "confidence": 0.95},
+      {"name": "शबाना जी", "name_latin": "Shabana ji", "amount": 300, "kind": "UDHAAR", "date": "TODAY", "raw": "शबाना जी 300", "confidence": 0.93},
+      {"name": "Arif", "name_latin": "Arif", "amount": 150, "kind": "UDHAAR", "date": "TODAY", "raw": "Arif 15o", "confidence": 0.62},
+      {"name": "नेहा दीदी", "name_latin": "Neha didi", "amount": 300, "kind": "PAYMENT", "date": "TODAY", "raw": "नेहा दीदी जमा 300", "confidence": 0.91}
+    ],
+    "page_total": null
+  },
+  "bill": {
+    "supplier_name": "Gupta Namkeen Bhandar",
+    "supplier_gstin": "09ABCDE0000F1Z0",
+    "bill_number": "457",
+    "bill_date": "TODAY",
+    "total_amount": 4250,
+    "due_date": null,
+    "payment_terms_days": 15,
+    "items": [
+      {"name": "Namkeen (20 pkt)", "qty": "20 pkt", "amount": 1600},
+      {"name": "Biscuit (2 carton)", "qty": "2 carton", "amount": 1850},
+      {"name": "Rusk (10 pkt)", "qty": "10 pkt", "amount": 800}
+    ],
+    "confidence": 0.93
+  },
+  "images": {}
+}

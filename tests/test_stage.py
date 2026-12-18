@@ -1,0 +1,98 @@
+"""Demo stage, customer chat, demo controls and the event bus."""
+
+import asyncio
+import re
+
+from sqlmodel import Session, select
+
+from app.events import EventBus
+from app.models import AuditEvent, Customer, CustomerMessage, Direction
+
+
+def cid(engine, display_name: str) -> int:
+    with Session(engine) as s:
+        return s.exec(select(Customer.id).where(Customer.display_name == display_name)).one()
+
+
+def test_stage_has_three_panels(client, engine):
+    html = client.get("/").text
+    assert 'data-events="off"' in html                       # the stage owns the one SSE stream
+    assert 'id="merchant-frame" src="/app"' in html
+    ramesh = cid(engine, "Ramesh doodh wala")
+    assert f'src="/customer/{ramesh}/chat"' in html           # Ramesh doodh wala is the default
+    assert 'allow="microphone; camera; autoplay"' in html
+    assert len(re.findall(r'<option value="\d+"', html)) == 12  # the 12 named customers
+    assert "Start demo" in html and "Soundbox at the counter" in html
+    assert "Prototype for Paytm Build for India AI Hackathon" in html
+
+
+def test_stage_selects_customer_from_query(client, engine):
+    raju = cid(engine, "Raju driver")
+    assert f'src="/customer/{raju}/chat"' in client.get("/", params={"customer": raju}).text
+
+
+def test_chat_shows_reminder_with_link_and_reply(client, engine):
+    html = client.get(f"/customer/{cid(engine, 'Raju driver')}/chat").text
+    assert "नमस्ते Raju ji" in html                            # greeting name, never the nickname
+    assert re.search(r'<a href="http://localhost:\d+/pay/[\w-]+"', html)
+    assert "4 din mein de dunga" in html
+    assert "Simulated WhatsApp for the demo" in html
+
+
+def test_chat_empty_state(client, engine):
+    assert "No messages yet" in client.get(f"/customer/{cid(engine, 'Ramesh doodh wala')}/chat").text
+
+
+def test_customer_reply_is_stored(client, engine):
+    sunita = cid(engine, "Sunita aunty")
+    r = client.post(f"/api/customer/{sunita}/reply", data={"text": "  Monday ko dunga "})
+    assert r.status_code == 200 and "Monday ko dunga" in r.text and "<html" not in r.text
+    with Session(engine) as s:
+        msg = s.exec(select(CustomerMessage).where(CustomerMessage.customer_id == sunita)).one()
+        assert msg.direction == Direction.IN and msg.text == "Monday ko dunga" and not msg.handled
+        assert s.exec(select(AuditEvent).where(AuditEvent.action == "customer_reply")).one()
+    assert client.post(f"/api/customer/{sunita}/reply", data={"text": "   "}).status_code == 400
+    assert client.post("/api/customer/9999/reply", data={"text": "hi"}).status_code == 404
+
+
+def test_demo_controls(client):
+    state = client.get("/api/demo/state").json()
+    assert state["ai_mode"] in ("live", "fixtures") and state["whatsapp"] == "simulated"
+
+    on = client.post("/api/demo/fake-time", json={"on": True}).json()
+    assert on["fake_time"] is True and "6:30 PM" in on["now_label"] and on["quiet_hours"] is False
+    off = client.post("/api/demo/fake-time", json={"on": False}).json()
+    assert off["fake_time"] is False
+
+    sb = client.post("/api/demo/soundbox-test").json()
+    assert sb["display"] == "₹100 mila" and sb["speak"] == "₹100 मिला।"
+
+
+def test_bus_delivers_from_worker_thread():
+    async def main():
+        bus = EventBus()
+        bus.bind(asyncio.get_running_loop())
+        received = []
+
+        async def listen():
+            async for event in bus.subscribe():
+                received.append(event)
+                if len(received) == 2:
+                    return
+
+        task = asyncio.create_task(listen())
+        await asyncio.sleep(0)  # let the listener subscribe
+        await asyncio.to_thread(bus.publish, "khata.updated", {"customer_id": 1})  # from a sync route
+        bus.publish("soundbox.say", {"amount": 300})                                # from the loop
+        await asyncio.wait_for(task, 1)
+        return received
+
+    events = asyncio.run(main())
+    assert events == [
+        {"type": "khata.updated", "data": {"customer_id": 1}},
+        {"type": "soundbox.say", "data": {"amount": 300}},
+    ]
+
+
+def test_publish_without_loop_is_a_no_op():
+    EventBus().publish("khata.updated", {"customer_id": 1})  # must not raise

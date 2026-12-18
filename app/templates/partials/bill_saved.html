@@ -1,0 +1,29 @@
+{# After a supplier bill is saved. Expects `payable`, `supplier`, `days`, `due_30d`. #}
+<section id="scan-body" class="space-y-3">
+  {% if payable %}
+  <div class="card px-5 py-6 text-center">
+    <svg width="72" height="72" viewBox="0 0 96 96" class="mx-auto" aria-hidden="true">
+      <circle class="pay-tick-circle" cx="48" cy="48" r="44" fill="#E7F8EF"/>
+      <path class="pay-tick-check" d="M30 49 l12 12 l24 -26" fill="none" stroke="#12B76A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <p class="mt-2 text-[18px] font-extrabold text-ink-900">{{ supplier.name }}</p>
+    <p class="num mt-1 text-[26px] font-extrabold text-brand-navy">{{ payable.amount | inr }}</p>
+    <p class="mt-1 text-[14px] font-semibold text-ink-600">
+      {{ days }} din mein dena hai ({{ payable.due_date | short_date }})
+      {% if payable.due_date_assumed %}<span class="ml-1 rounded-full bg-warning-50 px-2 py-0.5 text-[11px] font-semibold text-warning-ink">Assumed</span>{% endif %}
+    </p>
+    <div class="mt-4 rounded-2xl bg-canvas px-4 py-3">
+      <p class="text-[12px] font-semibold text-ink-600">Agle 30 din mein suppliers ko</p>
+      <p class="num text-[22px] font-extrabold text-ink-900">{{ due_30d | inr }}</p>
+    </div>
+  </div>
+  {% endif %}
+  <div class="grid grid-cols-2 gap-3">
+    <a href="/app/bills" class="flex h-[52px] items-center justify-center gap-2 rounded-btn border border-line bg-white text-[15px] font-bold text-ink-900">
+      <i data-lucide="truck" class="h-5 w-5"></i> Supplier dues
+    </a>
+    <a href="/app" class="flex h-[52px] items-center justify-center gap-2 rounded-btn bg-brand-sky text-[15px] font-bold text-white">
+      <i data-lucide="house" class="h-5 w-5"></i> Home
+    </a>
+  </div>
+</section>

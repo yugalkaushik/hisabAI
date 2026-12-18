@@ -1,0 +1,114 @@
+{# Tonight's reminders (rule R12: prepared on request, never sent without approval). Expects `p` (BatchPanel). #}
+{% from "macros.html" import avatar %}
+<section id="batch-panel" aria-label="Tonight's reminders">
+{% if p.view %}
+  {% set v = p.view %}
+  <article class="rise card overflow-hidden"
+           x-data="batchCard({{ v.items | map(attribute='customer.id') | list | tojson }}, {{ v.items | map(attribute='amount') | list | tojson }})">
+    <div class="p-4">
+      <p class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-brand-sky-ink">
+        <i data-lucide="bell-ring" class="h-3.5 w-3.5"></i> Tonight's reminders
+      </p>
+      <p class="mt-1.5 text-[17px] font-bold leading-snug text-ink-900">{{ v.question }}</p>
+
+      <!-- Who is in it (collapsed) -->
+      <div class="mt-3 flex items-center gap-2" x-show="!review">
+        <div class="flex -space-x-2">
+          {% for i in v.items[:5] %}
+            <div class="rounded-full ring-2 ring-white">{{ avatar(i.customer.display_name, 30, "text-[11px]") }}</div>
+          {% endfor %}
+        </div>
+        <p class="min-w-0 truncate text-[12px] font-medium text-ink-600">
+          {{ v.items[:3] | map(attribute="customer.display_name") | join(", ") }}{% if v.count > 3 %} +{{ v.count - 3 }}{% endif %}
+        </p>
+      </div>
+    </div>
+
+    <!-- Dekh ke bhejo: everyone, with a switch to leave someone out -->
+    <ul class="divide-y divide-line border-t border-line" x-show="review" x-cloak>
+      {% for i in v.items %}
+        <li class="flex items-center gap-3 px-4 py-2.5" :class="on({{ i.customer.id }}) ? '' : 'opacity-50'">
+          {{ avatar(i.customer.display_name, 36, "text-[12px]") }}
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-[14px] font-semibold text-ink-900">{{ i.customer.display_name }}</p>
+            <p class="text-[12px] font-medium text-ink-600">{{ i.days }} din se</p>
+          </div>
+          <span class="num text-[14px] font-bold text-ink-900">{{ i.amount | inr }}</span>
+          <button type="button" role="switch" :aria-checked="on({{ i.customer.id }}).toString()"
+                  aria-label="Send to {{ i.customer.display_name }}" @click="toggle({{ i.customer.id }})"
+                  class="relative h-7 w-12 shrink-0 rounded-full transition" :class="on({{ i.customer.id }}) ? 'bg-brand-sky' : 'bg-[#CBD5E1]'">
+            <span class="absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all" :class="on({{ i.customer.id }}) ? 'left-6' : 'left-1'"></span>
+          </button>
+        </li>
+      {% endfor %}
+    </ul>
+
+    <div class="space-y-2 border-t border-line bg-[#F8FAFD] p-4">
+      {% if p.night %}
+        <p class="flex items-start gap-1.5 rounded-xl bg-warning-50 px-3 py-2 text-[12px] font-semibold text-warning-ink">
+          <i data-lucide="moon" class="mt-0.5 h-3.5 w-3.5 shrink-0"></i> Abhi raat hai. Approve karne par reminder kal subah 9 baje jayenge.
+        </p>
+      {% endif %}
+
+      <!-- Normal: three answers -->
+      <div class="grid grid-cols-2 gap-2" x-show="!review">
+        <button type="button" hx-post="/api/reminders/batch/{{ v.batch.id }}/approve" hx-target="#batch-panel" hx-swap="outerHTML"
+                hx-disabled-elt="this"
+                class="col-span-2 flex h-12 items-center justify-center gap-2 rounded-btn bg-brand-sky text-[15px] font-bold text-white shadow-card active:scale-[.99] disabled:opacity-60">
+          <i data-lucide="send" class="h-5 w-5"></i> Sab bhejo
+        </button>
+        <button type="button" @click="review = true"
+                class="h-11 rounded-btn border border-line bg-white text-[14px] font-bold text-ink-900 active:scale-[.98]">Dekh ke bhejo</button>
+        <button type="button" hx-post="/api/reminders/batch/{{ v.batch.id }}/skip" hx-target="#batch-panel" hx-swap="outerHTML"
+                hx-disabled-elt="this"
+                class="h-11 rounded-btn text-[14px] font-bold text-ink-600 hover:bg-white active:scale-[.98] disabled:opacity-60">Aaj nahi</button>
+      </div>
+
+      <!-- Reviewing: send only to the people still switched on -->
+      <form class="grid grid-cols-[1fr_auto] gap-2" x-show="review" x-cloak
+            hx-post="/api/reminders/batch/{{ v.batch.id }}/approve" hx-target="#batch-panel" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+        <template x-for="id in excluded" :key="id">
+          <input type="hidden" name="exclude_customer_ids" :value="id">
+        </template>
+        <button type="submit" :disabled="count === 0"
+                class="flex h-12 items-center justify-center gap-2 rounded-btn bg-brand-sky text-[15px] font-bold text-white shadow-card active:scale-[.99] disabled:opacity-50">
+          <i data-lucide="send" class="h-5 w-5"></i>
+          <span class="num" x-text="count === 0 ? 'Koi nahi chuna' : `Bhejo (${count}) · ${formatINR(total)}`"></span>
+        </button>
+        <button type="button" @click="review = false" class="h-12 rounded-btn px-4 text-[14px] font-bold text-ink-600 hover:bg-white">Wapas</button>
+      </form>
+    </div>
+  </article>
+
+{% elif p.done %}
+  <article class="rise flex items-center gap-3 rounded-card border border-success/30 bg-success-50 p-4">
+    <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-success text-white"><i data-lucide="check" class="h-5 w-5"></i></span>
+    <div class="min-w-0 flex-1">
+      <p class="text-[15px] font-bold text-success-ink">{{ p.done }}</p>
+      <p class="text-[12px] font-medium text-ink-600">
+        {% if p.done_total %}<span class="num">{{ p.done_total | inr }}</span> ke reminder · {% endif %}<a href="/app/reminders" class="font-semibold text-brand-sky-600 underline-offset-2 hover:underline">History</a>
+      </p>
+    </div>
+    {% if p.due_count %}
+      <button type="button" hx-post="/api/reminders/prepare" hx-target="#batch-panel" hx-swap="outerHTML" hx-disabled-elt="this"
+              class="shrink-0 rounded-full border border-line bg-white px-3 py-2 text-[12px] font-bold text-ink-900">Phir se</button>
+    {% endif %}
+  </article>
+
+{% else %}
+  <button type="button" hx-post="/api/reminders/prepare" hx-target="#batch-panel" hx-swap="outerHTML" hx-disabled-elt="this"
+          {% if not p.due_count %}disabled{% endif %}
+          class="card flex min-h-[64px] w-full items-center gap-3 px-4 py-3 text-left active:scale-[.99] disabled:active:scale-100">
+    <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl {{ 'bg-brand-sky-50 text-brand-sky-600' if p.due_count else 'bg-[#EEF3F9] text-ink-400' }}">
+      <i data-lucide="bell-ring" class="h-5 w-5"></i>
+    </span>
+    <span class="min-w-0 flex-1">
+      <span class="block text-[15px] font-bold text-brand-navy">Prepare tonight's reminders</span>
+      <span class="block text-[12px] font-medium text-ink-600">
+        {% if p.due_count %}<span class="num">{{ p.due_count }}</span> log due hain · <span class="num">{{ p.due_total | inr }}</span>{% else %}Aaj kisi ko reminder ki zaroorat nahi{% endif %}
+      </span>
+    </span>
+    {% if p.due_count %}<i data-lucide="chevron-right" class="h-5 w-5 text-ink-400"></i>{% endif %}
+  </button>
+{% endif %}
+</section>

@@ -7,7 +7,7 @@
 <header class="flex items-center justify-between px-5 pb-3 pt-5">
   <div>
     {{ wordmark() }}
-    <p class="mt-0.5 text-[13px] font-medium text-ink-600">{{ d.merchant.shop_name }}, {{ d.merchant.city }}</p>
+    <p class="mt-0.5 text-[13px] font-medium text-ink-600">{{ d.merchant.shop_name }}{% if d.merchant.city %}, {{ d.merchant.city }}{% endif %}</p>
   </div>
   <div class="flex items-center gap-2">
     <span class="rounded-full border border-line bg-white px-2.5 py-1 text-[12px] font-semibold text-ink-600" title="Language">हिं</span>
@@ -32,7 +32,7 @@
       <div class="num mt-1 text-[40px] font-extrabold leading-tight tracking-tight"
            x-data="countUp({{ d.outstanding }}, 'outstanding')" x-text="shown">{{ d.outstanding | inr }}</div>
       <div class="mt-1 flex items-end justify-between gap-3">
-        <p class="text-[13px] font-medium text-white/85">from <span class="num font-bold text-white">{{ d.owing_count }}</span> customers</p>
+        <p class="text-[13px] font-medium text-white/85">from <span class="num font-bold text-white">{{ d.owing_count }}</span> {{ 'customer' if d.owing_count == 1 else 'customers' }}</p>
         <div class="text-right">
           <svg width="120" height="36" viewBox="0 0 120 36" class="overflow-visible" aria-hidden="true">
             <polyline points="{{ d.repayments_30d | sparkline }}" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>

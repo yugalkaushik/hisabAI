@@ -23,7 +23,7 @@ def test_stage_has_three_panels(client, engine):
     ramesh = cid(engine, "Ramesh doodh wala")
     assert f'src="/customer/{ramesh}/chat"' in html           # Ramesh doodh wala is the default
     assert 'allow="microphone; camera; autoplay"' in html
-    assert len(re.findall(r'<option value="\d+"', html)) == 12  # the 12 named customers
+    assert html.count('&#34;name&#34;') + html.count('"name":') == 42  # every customer is in the picker
     assert "Start demo" in html and "Soundbox at the counter" in html
     assert "Prototype for Paytm Build for India AI Hackathon" in html
 

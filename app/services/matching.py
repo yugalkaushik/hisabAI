@@ -30,6 +30,7 @@ from app.models import (
     Payment,
     PaymentChannel,
     PaymentStatus,
+    QrSale,
     Reminder,
     ReminderStatus,
     ReviewKind,
@@ -197,6 +198,16 @@ class MatchResult:
         return self.payment.status == PaymentStatus.MATCHED
 
 
+def record_qr_sale(session: Session, merchant_id: int, amount: int, day) -> None:
+    """Every payment to the shop's QR counts in that day's Paytm QR sales (used for loan readiness)."""
+    row = session.exec(select(QrSale).where(QrSale.merchant_id == merchant_id, QrSale.sale_date == day)).first()
+    if row is None:
+        row = QrSale(merchant_id=merchant_id, sale_date=day, amount=0, txn_count=0)
+    row.amount += amount
+    row.txn_count += 1
+    session.add(row)
+
+
 def receive_payment(
     session: Session,
     merchant_id: int,
@@ -212,6 +223,8 @@ def receive_payment(
         amount=amount, paid_at=now_ist(), status=PaymentStatus.UNMATCHED, pay_link_id=pay_link_id,
     )
     session.add(payment)
+    if channel == PaymentChannel.QR:
+        record_qr_sale(session, merchant_id, amount, payment.paid_at.date())
     session.flush()
     audit.log(session, merchant_id, Actor.SYSTEM, "payment_received", payment_id=payment.id,
               payer_name=payment.payer_name, amount=amount, channel=channel.value)

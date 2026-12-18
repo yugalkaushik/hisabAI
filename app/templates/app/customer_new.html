@@ -1,0 +1,66 @@
+{% extends "app/layout.html" %}
+{% block title %}Naya customer · HisabAI{% endblock %}
+
+{% block content %}
+<header class="sticky top-0 z-30 flex items-center gap-2 bg-canvas/95 px-3 pb-2 pt-9 backdrop-blur">
+  <a href="/app/khata" aria-label="Back to khata" class="grid h-11 w-11 place-items-center rounded-full text-ink-900 hover:bg-white">
+    <i data-lucide="chevron-left" class="h-6 w-6"></i>
+  </a>
+  <h1 class="text-[17px] font-bold text-ink-900">Naya customer</h1>
+</header>
+
+<form class="space-y-4 px-4 pb-8" hx-post="/api/customers" hx-swap="none"
+      x-data="{ phone: '', amount: '{{ amount }}', kind: 'UDHAAR' }">
+  <input type="hidden" name="source" value="MANUAL">
+
+  <section class="card space-y-4 p-4">
+    <label class="block">
+      <span class="text-[13px] font-semibold text-ink-900">Naam</span>
+      <input name="name" required maxlength="40" value="{{ name }}" autocomplete="off" autofocus
+             placeholder="Jaise: Sagar, Ramesh doodh wala"
+             class="mt-1.5 h-12 w-full rounded-btn border border-line bg-white px-3 text-[16px] text-ink-900 outline-none placeholder:text-ink-400 focus:border-brand-sky">
+    </label>
+
+    <label class="block">
+      <span class="text-[13px] font-semibold text-ink-900">Mobile number <span class="font-medium text-ink-600">(optional)</span></span>
+      <input name="phone" type="tel" inputmode="numeric" maxlength="14" x-model="phone" autocomplete="off"
+             placeholder="98XXXXXXXX"
+             class="num mt-1.5 h-12 w-full rounded-btn border border-line bg-white px-3 text-[16px] text-ink-900 outline-none placeholder:text-ink-400 focus:border-brand-sky">
+    </label>
+
+    <label class="flex items-start gap-3 rounded-2xl bg-[#F6F8FB] p-3" x-show="phone.replace(/\D/g, '').length >= 10" x-cloak>
+      <input type="checkbox" name="whatsapp_opt_in" class="mt-0.5 h-5 w-5 shrink-0 accent-[#00BAF2]">
+      <span class="text-[13px] text-ink-900">
+        <span class="font-semibold">WhatsApp pe reminder bhej sakte hain</span>
+        <span class="block text-ink-600">Customer se poochh ke hi tick karein.</span>
+      </span>
+    </label>
+  </section>
+
+  <section class="card space-y-3 p-4">
+    <p class="text-[13px] font-semibold text-ink-900">Pehli entry <span class="font-medium text-ink-600">(optional)</span></p>
+    <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Udhaar ya jama">
+      <label class="cursor-pointer">
+        <input type="radio" name="kind" value="UDHAAR" x-model="kind" class="peer sr-only">
+        <span class="flex h-11 items-center justify-center rounded-btn border border-line text-[14px] font-bold text-ink-600 peer-checked:border-brand-navy peer-checked:bg-brand-navy peer-checked:text-white">Udhaar diya</span>
+      </label>
+      <label class="cursor-pointer">
+        <input type="radio" name="kind" value="PAYMENT" x-model="kind" class="peer sr-only">
+        <span class="flex h-11 items-center justify-center rounded-btn border border-line text-[14px] font-bold text-ink-600 peer-checked:border-success peer-checked:bg-success peer-checked:text-white">Jama mila</span>
+      </label>
+    </div>
+    <label class="flex h-12 items-center gap-1 rounded-btn border border-line bg-white px-3 focus-within:border-brand-sky">
+      <span class="text-[18px] font-bold text-ink-600">₹</span>
+      <span class="sr-only">Amount</span>
+      <input name="amount" inputmode="numeric" maxlength="7" x-model="amount" placeholder="0" autocomplete="off"
+             class="num h-full flex-1 bg-transparent text-[18px] font-bold text-ink-900 outline-none placeholder:text-ink-400">
+    </label>
+  </section>
+
+  <button type="submit"
+          class="flex h-14 w-full items-center justify-center gap-2 rounded-btn bg-brand-sky text-[16px] font-bold text-white shadow-card active:scale-[.98]">
+    <i data-lucide="check" class="h-5 w-5"></i>
+    <span x-text="amount ? `Save, ₹${amount} ${kind === 'UDHAAR' ? 'udhaar' : 'jama'}` : 'Save customer'">Save customer</span>
+  </button>
+</form>
+{% endblock %}

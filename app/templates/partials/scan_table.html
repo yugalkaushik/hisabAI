@@ -14,7 +14,7 @@
       <img src="/api/scan/{{ scan.id }}/image" alt="Your photo" class="h-16 w-14 object-cover">
     </button>
     <div class="min-w-0 flex-1">
-      <p class="text-[15px] font-bold text-ink-900">{{ table.rows | length }} lines mili{% if scan.used_fixture %}<span class="ml-1.5 shrink-0 rounded-full bg-[#EEF3F9] px-2 py-0.5 align-middle text-[11px] font-semibold text-ink-600" title="The AI was off or slow, so the recorded result for the sample is shown">Fixtures</span>{% endif %}</p>
+      <p class="text-[15px] font-bold text-ink-900">{{ '1 line mili' if table.rows | length == 1 else (table.rows | length) ~ ' lines mili' }}{% if scan.used_fixture %}<span class="ml-1.5 shrink-0 rounded-full bg-[#EEF3F9] px-2 py-0.5 align-middle text-[11px] font-semibold text-ink-600" title="The AI was off or slow, so the recorded result for the sample is shown">Fixtures</span>{% endif %}</p>
       {% if table.review_count %}
         <p class="mt-0.5 flex items-center gap-1 text-[12px] font-semibold text-warning-ink">
           <i data-lucide="circle-help" class="h-3.5 w-3.5"></i>
@@ -48,7 +48,7 @@
           <input type="checkbox" name="{{ f }}include" value="on" x-model="rows[{{ i }}].include"
                  class="mt-1 h-5 w-5 shrink-0 accent-[#00BAF2]" aria-label="Save line {{ loop.index }}">
           <div class="min-w-0 flex-1">
-            <p class="truncate text-[12px] text-ink-600">Likha hai: <span class="font-semibold text-ink-900">{{ r.raw or r.name }}</span></p>
+            <p class="line-clamp-2 break-words text-[12px] leading-snug text-ink-600">Likha hai: <span class="font-semibold text-ink-900">{{ r.raw or r.name }}</span></p>
             {% if r.review %}
               <p class="mt-1 flex flex-wrap gap-1">
                 {% for reason in r.reasons %}
@@ -57,47 +57,50 @@
               </p>
             {% endif %}
 
-            <div class="mt-2 flex gap-2">
-              <label class="sr-only" for="{{ f }}customer">Customer for line {{ loop.index }}</label>
-              <select id="{{ f }}customer" name="{{ f }}customer" x-model="rows[{{ i }}].customer" :required="rows[{{ i }}].include"
-                      class="h-11 min-w-0 flex-1 rounded-xl border border-line bg-white px-2 text-[14px] font-semibold text-ink-900 {{ 'cell-unsure' if r.name_flag }}">
-                <option value="" disabled>Customer chunein</option>
-                {% if r.options and r.customer_id is none %}
-                  <optgroup label="Shayad ye">
-                    {% for o in r.options %}<option value="{{ o.customer_id }}">{{ o.label }}</option>{% endfor %}
-                  </optgroup>
-                {% endif %}
-                <option value="new">+ Naya customer: {{ r.new_name }}</option>
+            <label class="sr-only" for="{{ f }}customer">Customer for line {{ loop.index }}</label>
+            <select id="{{ f }}customer" name="{{ f }}customer" x-model="rows[{{ i }}].customer" :required="rows[{{ i }}].include"
+                    class="mt-2 h-11 w-full rounded-xl border border-line bg-white px-2.5 text-[14px] font-semibold text-ink-900 {{ 'cell-unsure' if r.name_flag }}">
+              <option value="" disabled>Customer chunein</option>
+              {% if r.options and r.customer_id is none %}
+                <optgroup label="Shayad ye">
+                  {% for o in r.options %}<option value="{{ o.customer_id }}">{{ o.label }}</option>{% endfor %}
+                </optgroup>
+              {% endif %}
+              <option value="new">+ Naya customer: {{ r.new_name }}</option>
+              {% if customers %}
                 <optgroup label="Sab customers">
                   {% for c in customers %}<option value="{{ c.id }}">{{ c.display_name }}</option>{% endfor %}
                 </optgroup>
-              </select>
-              <label class="sr-only" for="{{ f }}amount">Amount for line {{ loop.index }}</label>
-              <div class="relative w-[104px] shrink-0">
-                <span class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[14px] font-semibold text-ink-600">₹</span>
-                <input id="{{ f }}amount" name="{{ f }}amount" type="number" inputmode="numeric" min="1" max="100000" step="1"
-                       x-model.number="rows[{{ i }}].amount" :required="rows[{{ i }}].include"
-                       class="num h-11 w-full rounded-xl border border-line bg-white pl-6 pr-2 text-right text-[15px] font-bold text-ink-900 {{ 'cell-unsure' if r.amount_flag }}">
-              </div>
-            </div>
+              {% endif %}
+            </select>
 
-            <div class="mt-2 flex flex-wrap items-center gap-2">
-              <div class="inline-flex rounded-xl border border-line bg-white p-0.5 {{ 'cell-unsure' if r.kind_flag }}" role="radiogroup" aria-label="Udhaar or jama">
+            <template x-if="rows[{{ i }}].customer === 'new'">
+              <label class="mt-2 block">
+                <span class="flex items-center gap-1.5 text-[11px] font-semibold text-brand-sky-ink">
+                  <span class="rounded-full bg-brand-sky-50 px-2 py-0.5">New customer</span> Naam check kar lijiye
+                </span>
+                <input name="{{ f }}name" value="{{ r.new_name }}" maxlength="60" required aria-label="New customer name"
+                       class="mt-1 h-11 w-full rounded-xl border border-line bg-white px-2.5 text-[14px] font-semibold text-ink-900 outline-none focus:border-brand-sky">
+              </label>
+            </template>
+
+            <div class="mt-2 flex items-stretch gap-2">
+              <div class="grid flex-1 grid-cols-2 rounded-xl border border-line bg-white p-0.5 {{ 'cell-unsure' if r.kind_flag }}" role="radiogroup" aria-label="Udhaar or jama">
                 {% for value, label in (("UDHAAR", "Udhaar"), ("PAYMENT", "Jama")) %}
-                  <label class="cursor-pointer rounded-[10px] px-3 py-1.5 text-[13px] font-semibold"
+                  <label class="flex cursor-pointer items-center justify-center rounded-[10px] text-[14px] font-semibold"
                          :class="rows[{{ i }}].kind === '{{ value }}' ? '{{ 'bg-brand-navy text-white' if value == 'UDHAAR' else 'bg-success text-white' }}' : 'text-ink-600'">
                     <input type="radio" class="sr-only" name="{{ f }}kind" value="{{ value }}" x-model="rows[{{ i }}].kind" :required="rows[{{ i }}].include">
                     {{ label }}
                   </label>
                 {% endfor %}
               </div>
-              <template x-if="rows[{{ i }}].customer === 'new'">
-                <div class="flex min-w-0 flex-1 items-center gap-1.5">
-                  <span class="shrink-0 rounded-full bg-brand-sky-50 px-2 py-0.5 text-[11px] font-semibold text-brand-sky-ink">New customer</span>
-                  <input name="{{ f }}name" value="{{ r.new_name }}" maxlength="60" required aria-label="New customer name"
-                         class="h-9 min-w-0 flex-1 rounded-lg border border-line bg-white px-2 text-[13px] font-semibold text-ink-900">
-                </div>
-              </template>
+              <label class="sr-only" for="{{ f }}amount">Amount for line {{ loop.index }}</label>
+              <div class="relative w-[120px] shrink-0">
+                <span class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[14px] font-semibold text-ink-600">₹</span>
+                <input id="{{ f }}amount" name="{{ f }}amount" type="number" inputmode="numeric" min="1" max="100000" step="1"
+                       x-model.number="rows[{{ i }}].amount" :required="rows[{{ i }}].include"
+                       class="num h-11 w-full rounded-xl border border-line bg-white pl-6 pr-2.5 text-right text-[15px] font-bold text-ink-900 {{ 'cell-unsure' if r.amount_flag }}">
+              </div>
             </div>
           </div>
         </div>

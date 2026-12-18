@@ -38,6 +38,7 @@ from app.models import (
 )
 from app.money import group_inr
 from app.services import audit, sarvam_client
+from app.services import customers as customer_svc
 from app.services.intents import Intent, IntentType, SummaryType, parse_amount, parse_intent, parse_rules
 from app.services.khata import all_statuses, customer_status, outstanding
 from app.services.reminders import (
@@ -229,6 +230,27 @@ def _ask_which(session: Session, st: ConvState, intent: Intent, options: list[Cu
     return say("ask_customer", lang, intent.intent.value, card)
 
 
+NEW_CUSTOMER_KINDS = {IntentType.ADD_UDHAAR: "UDHAAR", IntentType.RECORD_PAYMENT: "PAYMENT"}
+
+
+def _offer_new_customer(intent: Intent, lang: str) -> Reply:
+    """No customer by this name: offer to add them, with the name and amount already filled in."""
+    spoken = " ".join(intent.customer_name.split())
+    native = spoken if customer_svc.DEVANAGARI.search(spoken) else ""
+    shown = customer_svc.to_latin(spoken)
+    kind = NEW_CUSTOMER_KINDS.get(intent.intent)
+    card = {"type": "new_customer", "name": shown, "name_native": native,
+            "amount": intent.amount if kind else None, "kind": kind or "UDHAAR", "with_entry": bool(kind)}
+    return say("new_customer", lang, intent.intent.value, card, name=shown, name_native=native or spoken)
+
+
+def remember_customer(merchant_id: int, customer: Customer) -> None:
+    """A customer added from the voice card becomes "the last customer" for the next turn."""
+    st = state_for(merchant_id)
+    st.waiting = None
+    _remember(st, customer)
+
+
 def _customer_for(session: Session, merchant_id: int, st: ConvState, intent: Intent, lang: str) -> Customer | Reply:
     """The customer this intent is about, or a reply that asks."""
     if intent.customer_name:
@@ -237,8 +259,7 @@ def _customer_for(session: Session, merchant_id: int, st: ConvState, intent: Int
             return customer
         if options:
             return _ask_which(session, st, intent, options, lang)
-        return say("no_customer", lang, intent.intent.value, None, name=intent.customer_name,
-                   name_native=intent.customer_name)
+        return _offer_new_customer(intent, lang)
     if st.last_customer_id is not None:
         customer = session.get(Customer, st.last_customer_id)
         if customer is not None:

@@ -180,6 +180,25 @@ def chat_text(messages: list[dict], max_tokens: int = 200) -> str:
         log.info("chat text took %.2fs", time.perf_counter() - started)
 
 
+TRANSLITERATE_TIMEOUT_SECONDS = 4
+
+
+def transliterate(text: str, source: str = "hi-IN", target: str = "en-IN") -> str:
+    """Same sounds, another script: "सागर" -> "sagar". Used for new customer names."""
+    client = _get_client()
+    started = time.perf_counter()
+    try:
+        res = client.text.transliterate(
+            input=text, source_language_code=source, target_language_code=target,
+            request_options={"timeout_in_seconds": TRANSLITERATE_TIMEOUT_SECONDS, "max_retries": 0},
+        )
+        return (res.transliterated_text or "").strip()
+    except Exception as exc:  # noqa: BLE001
+        raise AIUnavailable(str(exc)) from exc
+    finally:
+        log.info("transliterate took %.2fs", time.perf_counter() - started)
+
+
 # ---------- Document AI (Sarvam Vision) ----------
 
 DOC_POLL_SECONDS = 1.5

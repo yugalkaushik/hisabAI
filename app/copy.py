@@ -100,6 +100,11 @@ VOICE: dict[str, dict[str, str]] = {
         "speak_hi": "{name_native} नाम का कोई कस्टमर नहीं मिला।",
         "en": "I could not find a customer called {name}.",
     },
+    "new_customer": {
+        "display_hi": "{name} naam ka koi customer nahi mila. Naya customer bana dun?",
+        "speak_hi": "{name_native} नाम का कोई कस्टमर नहीं मिला। नया कस्टमर बना दूँ?",
+        "en": "I could not find a customer called {name}. Shall I add them as a new customer?",
+    },
     "ask_customer": {
         "display_hi": "Kis customer ka? Naam boliye.",
         "speak_hi": "किस कस्टमर का? नाम बोलिए।",

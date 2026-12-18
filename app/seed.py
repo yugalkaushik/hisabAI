@@ -441,8 +441,31 @@ def seed_demo(session: Session, now: datetime | None = None) -> Merchant:
     return merchant
 
 
+def seed_shop(session: Session, now: datetime | None = None) -> Merchant:
+    """Only the shop itself, from .env. No customers, sales or suppliers: the shopkeeper adds them."""
+    now = now or now_ist()
+    merchant = Merchant(
+        shop_name=settings.SHOP_NAME.strip() or "Meri Dukaan",
+        owner_name=settings.OWNER_NAME.strip(),
+        city=settings.SHOP_CITY.strip(),
+        language="hi-IN",
+        auto_thank_you=True,
+        khata_started_on=now.date(),
+        created_at=now,
+    )
+    session.add(merchant)
+    session.commit()
+    session.refresh(merchant)
+    return merchant
+
+
+def seed_initial(session: Session, now: datetime | None = None) -> Merchant:
+    """What an empty database starts with: the sample shop only when SAMPLE_DATA=true."""
+    return seed_demo(session, now) if settings.SAMPLE_DATA else seed_shop(session, now)
+
+
 def reset_and_seed(engine: Engine, now: datetime | None = None) -> None:
-    """Drop everything and seed again (used by 'Reset demo')."""
+    """Drop everything and start again (used by 'Reset')."""
     reset_db(engine)
     with Session(engine) as session:
-        seed_demo(session, now)
+        seed_initial(session, now)

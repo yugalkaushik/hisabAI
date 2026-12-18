@@ -11,7 +11,7 @@ document.addEventListener("alpine:init", () => {
   Alpine.data("stage", (init) => ({
     state: init.state,
     customer: init.customer,
-    customerIds: init.customerIds,
+    customers: init.customers, // [{id, name}]
     // #skip-start hides the overlay for screenshots only. Audio stays locked without a click.
     started: location.hash === "#skip-start",
     drawer: false,
@@ -22,7 +22,7 @@ document.addEventListener("alpine:init", () => {
     led: "Ready",
     ledSub: "",
     speaking: false,
-    qr: { payer: "R KUMAR", amount: 500 },
+    qr: { payer: init.state.sample_data ? "R KUMAR" : "", amount: init.state.sample_data ? 500 : "" },
     qrResult: "",
     qrError: false,
     batchResult: "",
@@ -86,6 +86,12 @@ document.addEventListener("alpine:init", () => {
           if (ids.length && !ids.includes(this.customer)) this.showCustomer(ids[0]);
           break;
         }
+        case "customer.created":
+          if (d.customer_id && !this.customers.some((c) => c.id === d.customer_id)) {
+            this.customers.push({ id: d.customer_id, name: d.name });
+            if (!this.customer) this.showCustomer(d.customer_id);
+          }
+          break;
         case "demo.reset":
           this.reloadStage();
           break;
@@ -102,7 +108,7 @@ document.addEventListener("alpine:init", () => {
     },
 
     showCustomer(id) {
-      if (this.customerIds.includes(id)) {
+      if (this.customers.some((c) => c.id === id)) {
         this.customer = id;
         this.loadCustomer();
       } else {
@@ -179,6 +185,7 @@ document.addEventListener("alpine:init", () => {
     },
 
     async reset() {
+      if (!this.state.sample_data && !confirm("Saara khata data mit jayega (customers, entries, bills). Pakka?")) return;
       this.busy = true;
       try {
         await this.post("/api/demo/reset");

@@ -8,7 +8,7 @@
 {% set init = {
   "state": state,
   "customer": selected,
-  "customerIds": customers | map(attribute="id") | list,
+  "customers": customers,
 } %}
 
 {% block body %}
@@ -34,7 +34,7 @@
       </span>
       <button type="button" @click="reset()" :disabled="busy"
               class="inline-flex h-10 items-center gap-2 rounded-btn border border-white/20 px-3.5 text-[13px] font-semibold text-white hover:bg-white/10 disabled:opacity-60">
-        <i data-lucide="rotate-ccw" class="h-4 w-4"></i> Reset demo
+        <i data-lucide="rotate-ccw" class="h-4 w-4"></i> <span x-text="state.sample_data ? 'Reset demo' : 'Reset all'">Reset demo</span>
       </button>
       <button type="button" @click="drawer = true"
               class="inline-flex h-10 items-center gap-2 rounded-btn bg-brand-sky px-3.5 text-[13px] font-bold text-white hover:bg-brand-sky-600">
@@ -92,18 +92,24 @@
         <label class="mb-3 flex items-center gap-2 text-[12px] font-semibold text-white/80">
           <i data-lucide="user-round" class="h-4 w-4"></i>
           <span class="sr-only">Customer</span>
-          <select x-model.number="customer" @change="loadCustomer()"
+          <select x-model.number="customer" @change="loadCustomer()" x-show="customers.length"
                   class="h-9 rounded-btn border border-white/20 bg-white/10 px-3 text-[13px] font-semibold text-white outline-none focus:border-brand-sky">
-            {% for c in customers %}
-              <option value="{{ c.id }}" class="text-ink-900" {% if c.id == selected %}selected{% endif %}>{{ c.display_name }}</option>
-            {% endfor %}
+            <template x-for="c in customers" :key="c.id">
+              <option :value="c.id" class="text-ink-900" x-text="c.name" :selected="c.id === customer"></option>
+            </template>
           </select>
+          <span x-show="!customers.length" class="h-9 leading-9">No customers yet</span>
         </label>
         <div class="phone phone-sm relative rounded-[48px] p-[11px]">
           <div class="phone-island absolute left-1/2 top-[20px] z-10 h-[22px] w-[90px] -translate-x-1/2 rounded-full bg-black"></div>
           <div class="overflow-hidden rounded-[38px] bg-[#EFEAE2]">
-            <iframe id="customer-frame" src="/customer/{{ selected }}/chat" title="Customer WhatsApp"
-                    width="360" height="740" class="block h-[740px] w-[360px] border-0" allow="autoplay"></iframe>
+            <iframe id="customer-frame" src="{{ '/customer/%d/chat' % selected if selected else 'about:blank' }}" title="Customer WhatsApp"
+                    width="360" height="740" class="block h-[740px] w-[360px] border-0" allow="autoplay" x-show="customer"></iframe>
+            <div x-show="!customer" x-cloak class="flex h-[740px] w-[360px] flex-col items-center justify-center gap-3 px-10 text-center text-ink-600">
+              <span class="grid h-14 w-14 place-items-center rounded-full bg-white/70 text-[#0F5E59]"><i data-lucide="message-circle" class="h-7 w-7"></i></span>
+              <p class="text-[15px] font-semibold text-ink-900">Abhi koi customer nahi</p>
+              <p class="text-[13px]">Shopkeeper app mein customer jodiye. Unki WhatsApp chat yahan dikhegi.</p>
+            </div>
           </div>
         </div>
         <p class="mt-5 text-[13px] font-medium text-white/70">Customer's WhatsApp</p>
@@ -207,7 +213,7 @@
       <div class="border-t border-line p-5">
         <button type="button" @click="reset()" :disabled="busy"
                 class="flex h-12 w-full items-center justify-center gap-2 rounded-btn border border-danger/40 text-[15px] font-bold text-danger-ink hover:bg-danger-50 disabled:opacity-60">
-          <i data-lucide="rotate-ccw" class="h-4 w-4"></i> Reset demo
+          <i data-lucide="rotate-ccw" class="h-4 w-4"></i> <span x-text="state.sample_data ? 'Reset demo' : 'Reset all'">Reset demo</span>
         </button>
       </div>
     </aside>

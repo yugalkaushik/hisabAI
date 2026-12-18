@@ -173,6 +173,37 @@ document.addEventListener("alpine:init", () => {
       await this.send("/api/voice/pick", { customer_id: option.customer_id, language: this.lang });
     },
 
+    // "Naya customer bana dun?": name (and amount) come from what was said, the rest is optional.
+    async createCustomer(card) {
+      if (card.saving || card.answered) return;
+      card.saving = true;
+      card.error = "";
+      const body = {
+        name: (card.name || "").trim(), name_native: card.name_native || "", phone: (card.phone || "").trim(),
+        amount: String(card.amount || "").trim() || null, kind: card.kind || "UDHAAR",
+        whatsapp_opt_in: !!card.whatsapp_opt_in, source: "VOICE", from_voice: true,
+      };
+      try {
+        const res = await fetch("/api/customers", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          card.error = data.message || "Save nahi hua. Phir se try kijiye.";
+          return;
+        }
+        card.customer_id = data.customer_id;
+        card.result = data.message;
+        card.answered = "created";
+        if (window.toast) window.toast(data.message);
+      } catch (e) {
+        console.error(e);
+        card.error = "Network mein dikkat. Phir se try kijiye.";
+      } finally {
+        card.saving = false;
+      }
+    },
+
     // ---------- Speaking the reply (merchant app only, rule R18) ----------
     stopSpeaking() {
       if (this.player) {

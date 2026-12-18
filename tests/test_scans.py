@@ -465,7 +465,7 @@ def test_scan_pages_render(client):
     assert client.get("/app/bills").status_code == 200
 
 
-# ---------- Demo script, steps 1 to 10 (docs/context.md section 8) ----------
+# ---------- Demo script, steps 1 to 11 (docs/context.md section 8) ----------
 
 def test_demo_script_with_the_photo(client, engine):
     # Step 1: starting numbers.
@@ -522,3 +522,42 @@ def test_demo_script_with_the_photo(client, engine):
     saved = client.post(f"/api/scan/{bid}/confirm",
                         json={k: b[k] for k in ("supplier_name", "bill_number", "bill_date", "amount", "due_date")}).json()
     assert (saved["supplier"], saved["amount"], saved["due_in_days"]) == ("Gupta Namkeen Bhandar", 4250, 15)
+    # Step 11: the loan screen.
+    loan = client.get("/api/loan/readiness").json()
+    assert (loan["score"], loan["offer"]["amount"], loan["payables_due_30d"]) == (100, 50_000, 35_250)
+    assert loan["cash_gap"] > 0 and "The lender decides" in client.get("/app/loan").text
+
+
+# ---------- Labelled entries ("Amount - 10,000 / Paid - 3000 / Udhar - 7000") ----------
+
+def _r(name, amount, kind, raw):
+    return vision.KhataRow(name=name, amount=amount, kind=kind, raw=raw, confidence=0.95)
+
+
+@pytest.mark.parametrize("rows, expected", [
+    # One customer's entry returned as one row, with the AI's kind wrong.
+    ([_r("Laeba F", 10000, "PAYMENT", "Laeba F Amount - ₹ 10,000 Paid - ₹ 3000 Udhar - ₹ 7000")],
+     [("UDHAAR", 10000), ("PAYMENT", 3000)]),
+    # The same entry returned as one row per line, with wrong amounts.
+    ([_r("Laeba F", 10000, "UDHAAR", "Laeba F"), _r("Laeba F", 3000, "PAYMENT", "Amount - ₹ 10,000"),
+      _r("Laeba F", 3000, "PAYMENT", "Paid - ₹ 3000"), _r("Laeba F", 7000, "UDHAAR", "Udhar - ₹ 7000")],
+     [("UDHAAR", 10000), ("PAYMENT", 3000)]),
+    # Two separate entries for one name stay two entries.
+    ([_r("Golu", 90, "UDHAAR", "Golu 90"), _r("Golu", 50, "PAYMENT", "Golu jama 50")], [("UDHAAR", 90), ("PAYMENT", 50)]),
+    # An unlabelled number too: keep the AI's reading.
+    ([_r("Pappu", 150, "UDHAAR", "Pappu chai 150 (diya 100)")], [("UDHAAR", 150)]),
+    ([_r("Arif", 150, "UDHAAR", "Arif paid 150")], [("PAYMENT", 150)]),
+])
+def test_labelled_entries(rows, expected):
+    assert [(r.kind, r.amount) for r, _ in vision.split_labelled(rows)] == expected
+
+
+def test_labelled_sums_that_disagree_are_flagged(session):
+    rows = [_r("Laeba F", 10000, "UDHAAR", "Laeba F Amount - 10,000 Paid - 3000 Udhar - 6000")]
+    assert all(disagree for _, disagree in vision.split_labelled(rows))
+    scan = Scan(merchant_id=mid(session), kind=ScanKind.KHATA, status=ScanStatus.READY, image_path="x",
+                image_sha256="y", extracted_json={"rows": [r.model_dump() for r in rows], "page_total": None})
+    session.add(scan)
+    session.commit()
+    table = vision.khata_table(session, scan)
+    assert table.review_count == 2 and vision.REASONS["sum"] in table.rows[0].reasons

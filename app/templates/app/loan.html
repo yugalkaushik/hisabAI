@@ -1,0 +1,250 @@
+{% extends "app/layout.html" %}
+{% from "macros.html" import ring %}
+{% block title %}Loan · HisabAI{% endblock %}
+
+{% block content %}
+{% set r = p.r %}
+<div x-data="{ kfs: false, how: false }">
+<header class="px-5 pb-3 pt-5">
+  <h1 class="text-[22px] font-extrabold tracking-tight text-ink-900">Loan</h1>
+  <p class="mt-0.5 text-[13px] font-medium text-ink-600">Working capital from a partner lender. The lender decides.</p>
+</header>
+
+<div class="space-y-4 px-4 pb-6">
+  <!-- Readiness -->
+  <section class="hero-gradient relative overflow-hidden rounded-card p-5 text-white shadow-card">
+    <div class="hero-dots pointer-events-none absolute inset-0 opacity-60"></div>
+    <div class="relative flex items-center gap-4">
+      <div class="relative shrink-0">
+        {{ ring(r.score, 92, 9, "rgba(255,255,255,.22)", "#FFFFFF") }}
+        <span class="absolute inset-0 grid place-items-center">
+          <span class="text-center leading-none">
+            <span class="num block text-[28px] font-extrabold">{{ r.score }}</span>
+            <span class="text-[10px] font-semibold text-white/75">of 100</span>
+          </span>
+        </span>
+      </div>
+      <div class="min-w-0">
+        <p class="text-[13px] font-semibold text-white/85">Loan readiness (not a credit score)</p>
+        {% if r.loan_ready %}
+          <p class="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[13px] font-bold text-success-ink">
+            <i data-lucide="badge-check" class="h-4 w-4"></i> Loan-ready
+          </p>
+        {% else %}
+          <p class="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-1 text-[13px] font-bold">Not yet</p>
+        {% endif %}
+        <p class="mt-2 text-[12px] font-medium text-white/80">Built from your Paytm QR sales, udhaar paid through Paytm and supplier bills.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Cash gap -->
+  <section class="card p-4">
+    <div class="flex items-baseline justify-between gap-2">
+      <h2 class="text-[15px] font-semibold text-ink-900">Cash gap in next 30 days</h2>
+      <a href="/app/bills" class="text-[12px] font-semibold text-brand-sky-600">Bills</a>
+    </div>
+    <p class="num mt-1 text-[30px] font-extrabold leading-tight tracking-tight {{ 'text-danger-ink' if r.cash_gap else 'text-success-ink' }}">{{ r.cash_gap | inr }}</p>
+    <p class="text-[12px] font-medium text-ink-600">
+      {% if r.cash_gap %}Suppliers ko itna zyada dena hai jitna udhaar se aane ki ummeed hai.{% else %}Udhaar se aane wala paisa supplier dues ke liye kaafi hai.{% endif %}
+    </p>
+
+    <dl class="mt-4 space-y-3">
+      <div>
+        <div class="flex items-baseline justify-between text-[13px]">
+          <dt class="font-semibold text-ink-900">Due to suppliers</dt>
+          <dd class="num font-bold text-ink-900">{{ r.payables_due_30d | inr }}</dd>
+        </div>
+        <div class="mt-1.5 h-3 overflow-hidden rounded-full bg-[#EEF3F9]">
+          <div class="h-full rounded-full bg-brand-navy" style="width: {{ p.due_pct }}%"></div>
+        </div>
+      </div>
+      <div>
+        <div class="flex items-baseline justify-between text-[13px]">
+          <dt class="font-semibold text-ink-900">Expected collections</dt>
+          <dd class="num font-bold text-ink-900">{{ r.expected_collections_30d | inr }}</dd>
+        </div>
+        <div class="mt-1.5 h-3 overflow-hidden rounded-full bg-[#EEF3F9]">
+          <div class="h-full rounded-full bg-success" style="width: {{ p.expected_pct }}%"></div>
+        </div>
+        <p class="mt-1 text-[11px] font-medium text-ink-600">
+          Udhaar baaki {{ r.udhaar_outstanding | inr }} x recovery rate {{ (r.recovery_rate * 100) | round | int }}%
+        </p>
+      </div>
+    </dl>
+  </section>
+
+  <!-- Offer -->
+  {% if r.loan_ready and r.suggested_loan %}
+  <section class="overflow-hidden rounded-card border border-brand-sky/30 bg-white shadow-card">
+    <div class="hero-gradient px-4 py-3 text-white">
+      <p class="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-white/85">
+        <i data-lucide="landmark" class="h-4 w-4"></i> Offer from partner lender (demo)
+      </p>
+    </div>
+    <div class="p-4">
+      <p class="text-[12px] font-semibold text-ink-600">Working capital line</p>
+      <p class="num text-[34px] font-extrabold leading-tight tracking-tight text-ink-900">{{ r.suggested_loan | inr }}</p>
+      <div class="mt-2 grid grid-cols-2 gap-2">
+        <div class="rounded-2xl bg-[#EEF3F9] px-3 py-2">
+          <p class="text-[11px] font-semibold text-ink-600">Tenure</p>
+          <p class="text-[14px] font-bold text-ink-900">6 months</p>
+        </div>
+        <div class="rounded-2xl bg-[#EEF3F9] px-3 py-2">
+          <p class="text-[11px] font-semibold text-ink-600">Interest</p>
+          <p class="text-[14px] font-bold text-ink-900">Rate shown by lender</p>
+        </div>
+      </div>
+      <p class="mt-3 flex items-start gap-2 rounded-2xl bg-warning-50 px-3 py-2 text-[12px] font-semibold text-warning-ink">
+        <i data-lucide="scale" class="mt-0.5 h-4 w-4 shrink-0"></i>
+        The lender decides. HisabAI only shows readiness and shares shop totals with your consent.
+      </p>
+      <div class="mt-3 grid grid-cols-2 gap-2">
+        <button type="button" @click="kfs = true"
+                class="h-12 rounded-btn border border-line bg-white text-[14px] font-bold text-ink-900 active:scale-[.98]">
+          View KFS (demo)
+        </button>
+        <button type="button" hx-post="/api/loan/continue" hx-swap="none"
+                class="h-12 rounded-btn bg-brand-sky text-[14px] font-bold text-white shadow-card active:scale-[.98]">
+          Continue with lender
+        </button>
+      </div>
+
+      <button type="button" @click="how = !how" :aria-expanded="how"
+              class="mt-3 flex w-full items-center justify-between py-1 text-[13px] font-semibold text-brand-sky-ink">
+        How was this amount worked out?
+        <span class="transition" :class="how && 'rotate-180'"><i data-lucide="chevron-down" class="h-4 w-4"></i></span>
+      </button>
+      <div x-show="how" x-cloak class="mt-1 space-y-1.5 rounded-2xl bg-[#F6F8FB] p-3 text-[12px] text-ink-600">
+        <p class="flex justify-between gap-2 {{ 'font-bold text-ink-900' if r.sized_by == 'sales' }}"><span>20% of monthly QR sales ({{ r.monthly_sales | inr }})</span><span class="num">{{ r.from_sales | inr }}</span></p>
+        <p class="flex justify-between gap-2 {{ 'font-bold text-ink-900' if r.sized_by == 'cash_gap' }}"><span>Cash gap x 1.2</span><span class="num">{{ r.from_cash_gap | inr }}</span></p>
+        <p>The larger one, rounded down to ₹5,000. At least ₹25,000, at most {{ r.cap | inr }} (half of monthly sales, up to ₹2,00,000).</p>
+        <p class="pt-1 text-[11px]">Only Paytm-verified numbers size the loan: QR sales and udhaar repaid through Paytm, plus supplier bills. Your own khata entries are shown for context only.</p>
+      </div>
+    </div>
+  </section>
+  {% else %}
+  <section class="card p-4">
+    <h2 class="flex items-center gap-2 text-[15px] font-semibold text-ink-900">
+      <i data-lucide="hourglass" class="h-4 w-4 text-ink-600"></i> Abhi offer nahi
+    </h2>
+    <p class="mt-1 text-[13px] text-ink-600">Neeche ki saari baatein poori hone par partner lender ka offer yahan dikhega.</p>
+    {% if p.to_improve %}
+      <ul class="mt-3 space-y-1.5">
+        {% for tip in p.to_improve %}
+          <li class="flex items-start gap-2 text-[13px] font-medium text-ink-900"><span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-sky"></span>{{ tip }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <!-- Checklist -->
+  <section class="card p-4">
+    <h2 class="text-[15px] font-semibold text-ink-900">Readiness checklist</h2>
+    <ul class="mt-3 space-y-3">
+      {% for c in r.checklist %}
+        <li class="flex items-start gap-3">
+          <span class="grid h-7 w-7 shrink-0 place-items-center rounded-full {{ 'bg-success text-white' if c.passed else 'bg-[#EEF3F9] text-ink-400' }}">
+            <i data-lucide="{{ 'check' if c.passed else 'minus' }}" class="h-4 w-4"></i>
+          </span>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-baseline justify-between gap-2">
+              <p class="text-[13px] font-semibold text-ink-900">{{ c.label }}</p>
+              <span class="num shrink-0 text-[12px] font-bold {{ 'text-success-ink' if c.passed else 'text-ink-600' }}">{{ c.detail }}</span>
+            </div>
+            {% if not c.passed %}
+              <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#EEF3F9]">
+                <div class="h-full rounded-full bg-brand-sky" style="width: {{ (c.progress * 100) | round | int }}%"></div>
+              </div>
+            {% endif %}
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <!-- QR sales -->
+  <section class="card p-4">
+    <div class="flex items-baseline justify-between gap-2">
+      <h2 class="text-[15px] font-semibold text-ink-900">Paytm QR sales</h2>
+      <span class="text-[12px] font-medium text-ink-600">Avg <span class="num font-bold text-ink-900">{{ r.monthly_sales | inr }}</span>/month</span>
+    </div>
+    <div class="mt-4 flex h-36 items-end gap-2" role="img"
+         aria-label="QR sales by month: {% for b in p.bars %}{{ b.month }} {{ b.amount | inr }}{{ ', ' if not loop.last }}{% endfor %}">
+      {% for b in p.bars %}
+        <div class="flex h-full flex-1 flex-col items-center justify-end gap-1">
+          <span class="num text-[10px] font-semibold text-ink-600">{{ "%.1f" | format(b.amount / 100000) }}L</span>
+          <div class="w-full rounded-t-lg {{ 'bg-brand-sky' if b.in_average else 'bg-brand-sky-50' }}" style="height: {{ [b.pct, 2] | max }}%"></div>
+          <span class="text-[11px] font-semibold {{ 'text-ink-900' if b.in_average else 'text-ink-600' }}">{{ b.month }}</span>
+        </div>
+      {% endfor %}
+    </div>
+    <p class="mt-2 text-[11px] font-medium text-ink-600">Dark bars: the last 3 full months, used for the average.</p>
+  </section>
+
+  <!-- Data used -->
+  <section class="grid grid-cols-2 gap-3">
+    <div class="card p-3.5">
+      <p class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-success-ink">
+        <i data-lucide="shield-check" class="h-3.5 w-3.5"></i> Paytm verified
+      </p>
+      <p class="mt-0.5 text-[11px] text-ink-600">Used for loan size</p>
+      <dl class="mt-2 space-y-1.5 text-[12px]">
+        <div><dt class="text-ink-600">QR sales a month</dt><dd class="num font-bold text-ink-900">{{ r.monthly_sales | inr }}</dd></div>
+        <div><dt class="text-ink-600">Udhaar repaid via Paytm, 30 days</dt><dd class="num font-bold text-ink-900">{{ r.repaid_via_paytm_30d | inr }}</dd></div>
+        <div><dt class="text-ink-600">Supplier bills, 30 days</dt><dd class="num font-bold text-ink-900">{{ r.payables_due_30d | inr }}</dd></div>
+      </dl>
+    </div>
+    <div class="card p-3.5">
+      <p class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-600">
+        <i data-lucide="notebook-pen" class="h-3.5 w-3.5"></i> Your khata
+      </p>
+      <p class="mt-0.5 text-[11px] text-ink-600">Context only</p>
+      <dl class="mt-2 space-y-1.5 text-[12px]">
+        <div><dt class="text-ink-600">Udhaar baaki</dt><dd class="num font-bold text-ink-900">{{ r.udhaar_outstanding | inr }}</dd></div>
+        <div><dt class="text-ink-600">Repaid, 30 days</dt><dd class="num font-bold text-ink-900">{{ r.repaid_30d | inr }}</dd></div>
+        <div><dt class="text-ink-600">Paid via Paytm</dt><dd class="num font-bold text-ink-900">{{ (r.paytm_share * 100) | round | int }}%</dd></div>
+      </dl>
+    </div>
+  </section>
+</div>
+
+<!-- KFS sheet -->
+<template x-teleport="body">
+  <div x-show="kfs" x-cloak class="fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-labelledby="kfs-title"
+       @keydown.escape.window="kfs = false">
+    <div class="absolute inset-0 bg-black/45" @click="kfs = false"></div>
+    <div class="absolute bottom-0 left-1/2 max-h-[85dvh] w-full max-w-[430px] -translate-x-1/2 overflow-y-auto rounded-t-[28px] bg-white px-5 pb-8 pt-3 shadow-card"
+         x-show="kfs" x-transition:enter="transition duration-200 ease-out" x-transition:enter-start="translate-y-full" x-transition:enter-end="translate-y-0">
+      <div class="mx-auto h-1.5 w-10 rounded-full bg-[#D5DDE8]"></div>
+      <div class="mt-3 flex items-start justify-between gap-3">
+        <div>
+          <h2 id="kfs-title" class="text-[18px] font-extrabold text-ink-900">Key Fact Statement</h2>
+          <p class="text-[12px] font-medium text-ink-600">Demo. The lender gives the real KFS before you sign.</p>
+        </div>
+        <button type="button" @click="kfs = false" aria-label="Close" class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#EEF3F9] text-ink-900">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+      <table class="mt-4 w-full text-[13px]">
+        <tbody class="divide-y divide-line">
+          {% for row in p.kfs %}
+            <tr>
+              <th scope="row" class="py-2.5 pr-3 text-left align-top font-medium text-ink-600">{{ row.label }}</th>
+              <td class="py-2.5 text-right align-top font-semibold text-ink-900">
+                {{ row.value }}
+                <span class="ml-1 inline-block rounded-full bg-warning-50 px-1.5 py-px align-middle text-[10px] font-bold text-warning-ink">Demo</span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="mt-4 rounded-2xl bg-[#EEF3F9] px-3 py-2.5 text-[12px] font-medium text-ink-600">
+        The lender decides on every loan. Money goes straight from the lender to your bank account and you repay the lender directly.
+      </p>
+    </div>
+  </div>
+</template>
+</div>
+{% endblock %}

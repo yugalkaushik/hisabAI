@@ -14,8 +14,8 @@ from app.config import ROOT_DIR, settings
 from app.db import engine, init_db
 from app.events import bus
 from app.models import Merchant
-from app.routers import customer, demo, pages, pay, payments, reminders, scan, sse, stage, voice
-from app.seed import seed_demo
+from app.routers import customer, customers, demo, loan, pages, pay, payments, reminders, scan, sse, stage, voice
+from app.seed import seed_initial
 from app.services.reminders import send_due_scheduled
 
 log = logging.getLogger("hisabai")
@@ -46,7 +46,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     init_db()
     with Session(engine) as session:
         if session.exec(select(Merchant)).first() is None:
-            seed_demo(session)
+            seed_initial(session)
     task = asyncio.create_task(_scheduler())
     yield
     task.cancel()
@@ -58,12 +58,14 @@ app.include_router(demo.router)
 app.include_router(sse.router)
 app.include_router(stage.router)
 app.include_router(scan.router)  # before pages: its /app/{section} catches the rest
+app.include_router(customers.router)  # before pages: /app/khata/new is not a customer id
 app.include_router(pages.router)
 app.include_router(customer.router)
 app.include_router(payments.router)
 app.include_router(reminders.router)
 app.include_router(pay.router)
 app.include_router(voice.router)
+app.include_router(loan.router)
 
 
 @app.get("/health")

@@ -40,6 +40,12 @@ class Settings(BaseSettings):
     # App
     BASE_URL: str = "http://localhost:8000"
     DEMO_MODE: bool = False
+    # false (default): start with only your shop, no made-up customers, and never show sample AI
+    # results. true: the sample shop from docs/context.md section 4 for rehearsing the demo script.
+    SAMPLE_DATA: bool = False
+    SHOP_NAME: str = "Meri Dukaan"
+    OWNER_NAME: str = ""
+    SHOP_CITY: str = ""
     AUTO_BATCH: bool = False
     FAKE_NOW: str = ""
     DEMO_CUSTOMER_PHONE: str = ""

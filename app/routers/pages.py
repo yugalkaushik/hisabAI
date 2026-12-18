@@ -11,13 +11,14 @@ from app.db import get_session
 from app.events import publish
 from app.models import Actor, Customer, ReviewStatus, ReviewTask
 from app.services import audit
-from app.services.views import FILTERS, customer_detail, customer_rows, get_merchant, home_data, reminders_page
+from app.services.views import (
+    FILTERS, customer_detail, customer_rows, get_merchant, home_data, loan_page, reminders_page,
+)
 from app.templating import templates
 
 router = APIRouter()
 
 COMING_SOON = {
-    "loan": ("Loan", "landmark", "Loan readiness and the partner offer come in milestone 9."),
     "settings": ("Settings", "settings", "Language, quiet hours and the AI log come in milestone 11."),
 }
 
@@ -93,6 +94,12 @@ def reminders(request: Request, session: Session = Depends(get_session)):
     merchant = get_merchant(session)
     page = reminders_page(session, merchant.id)
     return templates.TemplateResponse(request, "app/reminders.html", {"r": page, "active": "reminders"})
+
+
+@router.get("/app/loan", response_class=HTMLResponse)
+def loan(request: Request, session: Session = Depends(get_session)):
+    page = loan_page(session, get_merchant(session).id)
+    return templates.TemplateResponse(request, "app/loan.html", {"p": page, "active": "loan"})
 
 
 @router.get("/app/{section}", response_class=HTMLResponse)

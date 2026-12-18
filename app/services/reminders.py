@@ -53,11 +53,11 @@ log = logging.getLogger(__name__)
 
 
 def _delivery_available() -> bool:
-    return settings.simulated_payments_enabled
+    return settings.simulated_reminders_enabled
 
 
 def _channel_for(customer: Customer) -> ReminderChannel:
-    if settings.DEMO_MODE or settings.SAMPLE_DATA:
+    if settings.DEMO_MODE or settings.SAMPLE_DATA or settings.SIMULATED_REMINDERS:
         return ReminderChannel.SIMULATED
     if settings.whatsapp_test_send_ready and is_demo_recipient(customer.phone):
         return ReminderChannel.WHATSAPP
@@ -237,10 +237,10 @@ def _deliver(session: Session, reminder: Reminder) -> bool:
         except WhatsAppDeliveryError as exc:
             return _fail_delivery(session, reminder, str(exc))
         reminder.wa_message_id = message_id
-    elif settings.simulated_payments_enabled:
+    elif settings.simulated_reminders_enabled:
         reminder.wa_message_id = None
     else:
-        return _fail_delivery(session, reminder, "Simulated delivery is disabled outside demo mode.")
+        return _fail_delivery(session, reminder, "Simulated reminder delivery is disabled.")
 
     reminder.status = ReminderStatus.SENT
     reminder.sent_at = now

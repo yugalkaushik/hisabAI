@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     # false (default): start with only your shop, no made-up customers, and never show sample AI
     # results. true: the sample shop from docs/context.md section 4 for rehearsing the demo script.
     SAMPLE_DATA: bool = False
+    # Add a small, synthetic showcase to the existing shop at startup; never replaces user rows.
+    SHOWCASE_DATA: bool = False
+    # Force reminder delivery to stay in-app even if live WhatsApp credentials are configured.
+    SIMULATED_REMINDERS: bool = False
     SIMULATED_PAYMENTS: bool = False
     SHOP_NAME: str = "Meri Dukaan"
     OWNER_NAME: str = ""
@@ -107,11 +111,17 @@ class Settings(BaseSettings):
         return self.DEMO_MODE or self.SAMPLE_DATA or self.SIMULATED_PAYMENTS
 
     @property
+    def simulated_reminders_enabled(self) -> bool:
+        return self.simulated_payments_enabled or self.SIMULATED_REMINDERS
+
+    @property
     def whatsapp_test_send_ready(self) -> bool:
         return self.whatsapp_ready and not self.DEMO_MODE and self.SIMULATED_PAYMENTS and bool(self.DEMO_CUSTOMER_PHONE)
 
     @property
     def whatsapp_mode(self) -> str:
+        if self.DEMO_MODE or self.SAMPLE_DATA or self.SIMULATED_REMINDERS:
+            return "simulated"
         if self.whatsapp_test_send_ready:
             return "live"
         if self.simulated_payments_enabled:

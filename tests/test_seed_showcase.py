@@ -1,5 +1,6 @@
 from sqlmodel import Session, select
 
+from app.config import settings
 from app.models import (
     Customer,
     CustomerMessage,
@@ -13,7 +14,7 @@ from app.models import (
     ReminderChannel,
     Supplier,
 )
-from app.seed import seed_shop, seed_showcase
+from app.seed import seed_shop, seed_showcase, seed_startup
 from app.services.loan import compute_readiness
 from app.services.reminders import request_reminder, select_batch_candidates
 
@@ -58,6 +59,33 @@ def test_showcase_seed_is_additive_repeatable_and_ready(engine, fixed_now):
         }
 
 
+def test_startup_showcase_flag_adds_records_without_replacing_customers(
+    engine, fixed_now, monkeypatch
+):
+    monkeypatch.setattr(settings, "SAMPLE_DATA", False)
+    monkeypatch.setattr(settings, "SHOWCASE_DATA", True)
+    with Session(engine) as session:
+        merchant = seed_shop(session, fixed_now)
+        session.add(
+            Customer(
+                merchant_id=merchant.id,
+                display_name="My Customer",
+                name_latin="My Customer",
+            )
+        )
+        session.commit()
+
+        seed_startup(session, fixed_now)
+        seed_startup(session, fixed_now)
+
+    with Session(engine) as session:
+        names = [customer.display_name for customer in session.exec(select(Customer)).all()]
+        assert names.count("My Customer") == 1
+        assert names.count("Ramesh Kumar") == 1
+        assert len(names) == 7
+        assert len(session.exec(select(QrSale)).all()) == 6
+
+
 def test_showcase_reminder_is_delivered_to_simulated_phone(engine, fixed_now):
     with Session(engine) as session:
         merchant = seed_shop(session, fixed_now)
@@ -75,6 +103,33 @@ def test_showcase_reminder_is_delivered_to_simulated_phone(engine, fixed_now):
             )
         ).one()
         assert "Ramesh ji" in message.text and "1,000" in message.text and "STOP" in message.text
+
+
+def test_simulated_reminders_never_use_whatsapp_credentials(engine, fixed_now, monkeypatch):
+    with Session(engine) as session:
+        merchant = seed_shop(session, fixed_now)
+        seed_showcase(session, fixed_now)
+        customer = session.exec(select(Customer).where(Customer.display_name == "Ramesh Kumar")).one()
+
+        monkeypatch.setattr(settings, "DEMO_MODE", False)
+        monkeypatch.setattr(settings, "SAMPLE_DATA", False)
+        monkeypatch.setattr(settings, "SIMULATED_PAYMENTS", True)
+        monkeypatch.setattr(settings, "SIMULATED_REMINDERS", True)
+        monkeypatch.setattr(settings, "DEMO_CUSTOMER_PHONE", customer.phone)
+        monkeypatch.setattr(settings, "WHATSAPP_TOKEN", "test-token")
+        monkeypatch.setattr(settings, "WHATSAPP_PHONE_NUMBER_ID", "123456")
+        monkeypatch.setattr(settings, "WHATSAPP_TEMPLATE_NAME", "test_template")
+        monkeypatch.setattr(settings, "BASE_URL", "https://example.test")
+
+        def unexpected_whatsapp_send(*args, **kwargs):
+            raise AssertionError("simulated reminder attempted live WhatsApp delivery")
+
+        monkeypatch.setattr("app.services.whatsapp.httpx.post", unexpected_whatsapp_send)
+        outcome = request_reminder(session, merchant.id, customer.id)
+
+        assert outcome.status == "sent"
+        assert outcome.reminder.channel == ReminderChannel.SIMULATED
+        assert settings.whatsapp_mode == "simulated"
 
 
 def test_showcase_renames_old_prefixed_records_without_replacing_them(engine, fixed_now):

@@ -464,6 +464,16 @@ def seed_initial(session: Session, now: datetime | None = None) -> Merchant:
     return seed_demo(session, now) if settings.SAMPLE_DATA else seed_shop(session, now)
 
 
+def seed_startup(session: Session, now: datetime | None = None) -> Merchant:
+    """Initialize an empty shop and optionally add the repeatable showcase records."""
+    merchant = session.exec(select(Merchant).order_by(Merchant.id)).first()
+    if merchant is None:
+        merchant = seed_initial(session, now)
+    if settings.SHOWCASE_DATA:
+        merchant = seed_showcase(session, now)
+    return merchant
+
+
 def seed_showcase(session: Session, now: datetime | None = None) -> Merchant:
     """Add a small, repeatable showcase dataset without removing existing shop data."""
     now = now or now_ist()

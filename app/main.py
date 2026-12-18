@@ -7,15 +7,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
-from sqlmodel import Session, select
+from sqlmodel import Session
 
 from app.clock import fake_now_active, now_ist
 from app.config import ROOT_DIR, settings
 from app.db import engine, init_db
 from app.events import bus
-from app.models import Merchant
 from app.routers import customer, customers, demo, loan, pages, pay, payments, reminders, scan, sse, stage, voice
-from app.seed import seed_initial
+from app.seed import seed_startup
 from app.services.reminders import send_due_scheduled
 
 log = logging.getLogger("hisabai")
@@ -45,8 +44,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     bus.bind(asyncio.get_running_loop())
     init_db()
     with Session(engine) as session:
-        if session.exec(select(Merchant)).first() is None:
-            seed_initial(session)
+        seed_startup(session)
     task = asyncio.create_task(_scheduler())
     yield
     task.cancel()

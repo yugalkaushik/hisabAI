@@ -23,5 +23,9 @@ services:
         value: "false"
       - key: SAMPLE_DATA
         value: "false"
+      - key: SHOWCASE_DATA
+        value: "true"
+      - key: SIMULATED_REMINDERS
+        value: "true"
       - key: SIMULATED_PAYMENTS
-        value: "false"
+        value: "true"

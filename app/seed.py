@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
 from sqlalchemy.engine import Engine
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from app import copy
 from app.clock import IST, now_ist
@@ -462,6 +462,150 @@ def seed_shop(session: Session, now: datetime | None = None) -> Merchant:
 def seed_initial(session: Session, now: datetime | None = None) -> Merchant:
     """What an empty database starts with: the sample shop only when SAMPLE_DATA=true."""
     return seed_demo(session, now) if settings.SAMPLE_DATA else seed_shop(session, now)
+
+
+def seed_showcase(session: Session, now: datetime | None = None) -> Merchant:
+    """Add a small, repeatable showcase dataset without removing existing shop data."""
+    now = now or now_ist()
+    today = now.date()
+    merchant = session.exec(select(Merchant).order_by(Merchant.id)).first()
+    if merchant is None:
+        merchant = seed_shop(session, now)
+
+    merchant.khata_started_on = min(merchant.khata_started_on, today - timedelta(days=KHATA_AGE_DAYS))
+    session.add(merchant)
+
+    specs = [
+        NamedCustomer(
+            "Demo Ramesh", "Ramesh Demo", "डेमो रमेश", "Ramesh ji",
+            ["Demo Ramesh", "Ramesh Demo"], ["ramesh.demo"], True,
+            [(U, 2500, 14, PHOTO, ""), (P, 1000, 10, QR, "RAMESH DEMO")],
+        ),
+        NamedCustomer(
+            "Demo Sunita", "Sunita Demo", "डेमो सुनीता", "Sunita ji",
+            ["Demo Sunita", "Sunita Demo"], ["sunita.demo"], False,
+            [(U, 1000, 12, PHOTO, ""), (P, 600, 8, MANUAL, "")],
+        ),
+        NamedCustomer(
+            "Demo Arif", "Arif Demo", "डेमो आरिफ़", "Arif ji",
+            ["Demo Arif", "Arif Demo"], ["arif.demo"], False,
+            [(U, 500, 2, VOICE, "")],
+        ),
+    ]
+    existing = {
+        customer.display_name: customer
+        for customer in session.exec(select(Customer).where(Customer.merchant_id == merchant.id))
+    }
+    showcase_customers: dict[str, Customer] = {}
+    for index, spec in enumerate(specs, start=901):
+        customer = existing.get(spec.display_name)
+        if customer is None:
+            phone = settings.DEMO_CUSTOMER_PHONE if spec.display_name == "Demo Ramesh" else ""
+            customer = Customer(
+                merchant_id=merchant.id,
+                display_name=spec.display_name,
+                name_latin=spec.name_latin,
+                name_native=spec.name_native,
+                greeting_name=spec.greeting_name,
+                aliases=list(spec.aliases),
+                upi_names=list(spec.upi_names),
+                phone=phone or _fake_phone(index),
+                language="hi-IN",
+                whatsapp_opt_in=spec.opt_in,
+                opt_in_at=_at(merchant.khata_started_on, 11) if spec.opt_in else None,
+                created_at=_at(merchant.khata_started_on, 10),
+            )
+            session.add(customer)
+            session.flush()
+            for kind, amount, days_ago, source, payer in spec.history:
+                on = today - timedelta(days=days_ago)
+                payment_id = None
+                if source == QR:
+                    payment_id = _add_qr_payment(session, merchant, customer, amount, on, payer).id
+                session.add(
+                    LedgerEntry(
+                        merchant_id=merchant.id,
+                        customer_id=customer.id,
+                        kind=kind,
+                        amount=amount,
+                        entry_date=on,
+                        source=source,
+                        raw_text="cash" if source == MANUAL else "",
+                        payment_id=payment_id,
+                        created_at=_at(on, 11, 30),
+                    )
+                )
+        elif spec.display_name == "Demo Ramesh" and settings.DEMO_CUSTOMER_PHONE:
+            customer.phone = settings.DEMO_CUSTOMER_PHONE
+            session.add(customer)
+        showcase_customers[spec.display_name] = customer
+
+    ramesh = showcase_customers["Demo Ramesh"]
+    extra_payment = session.exec(
+        select(LedgerEntry).where(
+            LedgerEntry.merchant_id == merchant.id,
+            LedgerEntry.customer_id == ramesh.id,
+            LedgerEntry.raw_text == "showcase:paytm-repayment",
+        )
+    ).first()
+    if extra_payment is None:
+        paid_on = today - timedelta(days=5)
+        payment = _add_qr_payment(session, merchant, ramesh, 500, paid_on, "RAMESH DEMO")
+        session.add(
+            LedgerEntry(
+                merchant_id=merchant.id,
+                customer_id=ramesh.id,
+                kind=P,
+                amount=500,
+                entry_date=paid_on,
+                source=QR,
+                raw_text="showcase:paytm-repayment",
+                payment_id=payment.id,
+                created_at=_at(paid_on, 18),
+            )
+        )
+
+    for index, start in enumerate(_month_starts(today, 6)[:-1]):
+        sale_date = start + timedelta(days=14)
+        existing_sale = session.exec(
+            select(QrSale).where(QrSale.merchant_id == merchant.id, QrSale.sale_date == sale_date)
+        ).first()
+        if existing_sale is None:
+            session.add(
+                QrSale(
+                    merchant_id=merchant.id,
+                    sale_date=sale_date,
+                    amount=250_000 if index >= 3 else 230_000,
+                    txn_count=20,
+                )
+            )
+
+    supplier = session.exec(
+        select(Supplier).where(Supplier.merchant_id == merchant.id, Supplier.name == "Demo Supplier")
+    ).first()
+    if supplier is None:
+        supplier = Supplier(merchant_id=merchant.id, name="Demo Supplier")
+        session.add(supplier)
+        session.flush()
+
+    bill = session.exec(
+        select(Payable).where(Payable.merchant_id == merchant.id, Payable.bill_number == "DEMO-001")
+    ).first()
+    if bill is None:
+        session.add(
+            Payable(
+                merchant_id=merchant.id,
+                supplier_id=supplier.id,
+                bill_number="DEMO-001",
+                bill_date=today - timedelta(days=10),
+                amount=31_000,
+                due_date=today + timedelta(days=3),
+            )
+        )
+
+    session.commit()
+    session.refresh(merchant)
+    return merchant
 
 
 def reset_and_seed(engine: Engine, now: datetime | None = None) -> None:

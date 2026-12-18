@@ -11,8 +11,8 @@ from sqlmodel import Session, select
 
 from app import clock
 from app.models import (
-    AuditEvent, CustomerMessage, Direction, EntrySource, LedgerEntry, PendingAction, PendingStatus, Reminder,
-    ReminderChannel, ReminderStatus,
+    AuditEvent, Customer, CustomerMessage, Direction, EntrySource, LedgerEntry, Merchant, PendingAction,
+    PendingStatus, Reminder, ReminderChannel, ReminderStatus,
 )
 from app.services import intents, sarvam_client, voice
 from app.services.intents import IntentType, SummaryType, parse_amount, parse_intent, parse_rules
@@ -328,3 +328,25 @@ def test_demo_reset_forgets_the_conversation(client):
     assert voice.state_for(1).last_customer_id is not None
     client.post("/api/demo/reset")
     assert voice.state_for(1).last_customer_id is None
+
+
+def test_demo_reset_only_resets_the_request_database(client, engine):
+    with Session(engine) as session:
+        merchant = session.exec(select(Merchant)).one()
+        session.add(
+            Customer(
+                merchant_id=merchant.id,
+                display_name="Reset isolation marker",
+                name_latin="Reset isolation marker",
+            )
+        )
+        session.commit()
+
+    response = client.post("/api/demo/reset")
+
+    assert response.status_code == 200
+    with Session(engine) as session:
+        assert session.exec(
+            select(Customer).where(Customer.display_name == "Reset isolation marker")
+        ).first() is None
+        assert len(session.exec(select(Customer)).all()) == 42

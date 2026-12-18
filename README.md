@@ -31,3 +31,11 @@ paste them into chat. Since this prototype has no real payment-provider integrat
 WhatsApp delivery is test-only and requires `SIMULATED_PAYMENTS=true` plus
 `DEMO_CUSTOMER_PHONE`; other recipients are shown only in the local preview. The linked pay page
 is always labeled as a demo and does not move real money.
+
+For a local presentation, run
+`.\.venv\Scripts\python.exe scripts\seed_showcase.py`. This adds three clearly named demo
+customers, synthetic QR-sales history and a supplier bill to the existing SQLite shop; it is
+safe to rerun and does not delete your own customers or entries. The khata start date is moved
+back only as needed so the demo loan-readiness card can be shown. Refreshing the app will not
+remove the records. These figures are synthetic, not actual Paytm transactions or loan eligibility.
+The seeder does not send WhatsApp messages.

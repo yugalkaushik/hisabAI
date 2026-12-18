@@ -9,7 +9,7 @@ from sqlmodel import Session, select
 from app import clock
 from app.clock import IST, fake_now_active, now_ist
 from app.config import settings
-from app.db import engine, get_session
+from app.db import get_session
 from app.events import publish
 from app.models import Merchant
 from app.money import format_inr, group_inr
@@ -54,9 +54,9 @@ def state() -> dict:
 
 
 @router.post("/reset")
-def reset_demo() -> dict:
+def reset_demo(session: Session = Depends(get_session)) -> dict:
     _require_sample_data()
-    reset_and_seed(engine)
+    reset_and_seed(session.get_bind())
     voice.reset_state()
     publish("demo.reset")
     return {"ok": True}

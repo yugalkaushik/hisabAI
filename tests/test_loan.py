@@ -118,8 +118,13 @@ def test_continue_with_lender_is_demo_and_audited(client, engine):
 
 def test_no_offer_when_not_ready(client, engine):
     with Session(engine) as s:
-        add_udhaar(s, "Pappu chai wala", 30_000)
+        add_udhaar(s, "Pappu chai wala", 70_000)
+        customer = cust(s, "Pappu chai wala")
+        s.add(LedgerEntry(merchant_id=mid(s), customer_id=customer.id, kind=EntryKind.PAYMENT, amount=17_000,
+                          entry_date=TODAY, source=EntrySource.MANUAL))
+        s.commit()
     page = client.get("/app/loan").text
     assert "Abhi offer nahi" in page and "Offer from partner lender" not in page and "Reminder bhejein" in page
+    assert "real pay link" in page and "pay link ya QR" not in page
     assert client.get("/api/loan/readiness").json()["offer"] is None
     assert client.post("/api/loan/continue").status_code == 409

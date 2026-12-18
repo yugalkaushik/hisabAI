@@ -598,7 +598,7 @@ IMPROVE_TIPS = {
     "sales_history": "Paytm QR par 3 mahine ki sale chahiye.",
     "khata_active": "Khata kam se kam 4 hafte chalayein.",
     "recovery": "Udhaar wapas aane ki dar 30% se upar honi chahiye. Reminder bhejein.",
-    "paytm_share": "Customers ko Paytm se udhaar chukane dein (pay link ya QR).",
+    "paytm_share": "Kam se kam 20% repayments Paytm-verified hon (QR ya real pay link).",
 }
 
 

@@ -1,0 +1,19 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets: never commit the real .env
+.env
+
+# Local data
+*.db
+*.db-journal
+uploads/
+app/static/audio/cache/*
+!app/static/audio/cache/.gitkeep
+
+# OS and editors
+.DS_Store
+.vscode/

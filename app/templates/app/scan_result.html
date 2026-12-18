@@ -1,0 +1,14 @@
+{% extends "app/layout.html" %}
+{% block title %}{{ "Khata page" if kind == "khata" else "Supplier bill" }} · HisabAI{% endblock %}
+
+{% block content %}
+<header class="flex items-center gap-2 px-3 pb-2 pt-4">
+  <a href="/app/scan" aria-label="Back to Click photo" class="grid h-11 w-11 place-items-center rounded-full text-ink-900 hover:bg-white">
+    <i data-lucide="chevron-left" class="h-6 w-6"></i>
+  </a>
+  <h1 class="flex-1 text-[17px] font-bold text-ink-900">{{ "Khata page" if kind == "khata" else "Supplier bill" }}</h1>
+</header>
+<div class="px-4">
+  {% include "partials/scan_body.html" %}
+</div>
+{% endblock %}

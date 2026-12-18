@@ -1,0 +1,63 @@
+"""App settings, read from .env. Model ids are config values, never constants in code."""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=ROOT_DIR / ".env", extra="ignore")
+
+    # Sarvam
+    SARVAM_API_KEY: str = ""
+    SARVAM_STT_MODEL: str = "saaras:v4"
+    SARVAM_STT_MODE: str = "transcribe"
+    SARVAM_TTS_MODEL: str = "bulbul:v3"
+    SARVAM_TTS_SPEAKER: str = "shubh"
+    SARVAM_LLM_FAST: str = "sarvam-105b-conversations"
+    SARVAM_LLM_SMART: str = "sarvam-105b"
+    SARVAM_DOC_LANGUAGE: str = "hi-IN"
+    SCAN_TIMEOUT_SECONDS: int = 15
+    # "parse" (Document AI Parse, then the FAST model makes rows) or "extract" (Document AI Extract)
+    SCAN_PIPELINE: str = "parse"
+    # In fixtures mode, show the "reading" state this long so the flow looks the same
+    SCAN_DEMO_DELAY_SECONDS: float = 1.2
+
+    # WhatsApp Cloud API (optional)
+    WHATSAPP_TOKEN: str = ""
+    WHATSAPP_PHONE_NUMBER_ID: str = ""
+    WHATSAPP_VERIFY_TOKEN: str = "hisabai-verify"
+    WHATSAPP_API_VERSION: str = "v23.0"
+    WHATSAPP_TEMPLATE_NAME: str = ""
+    WHATSAPP_TEMPLATE_LANG: str = "hi"
+
+    # App
+    BASE_URL: str = "http://localhost:8000"
+    DEMO_MODE: bool = False
+    AUTO_BATCH: bool = False
+    FAKE_NOW: str = ""
+    DEMO_CUSTOMER_PHONE: str = ""
+    TIMEZONE: str = "Asia/Kolkata"
+    QUIET_HOURS_START: int = 21
+    QUIET_HOURS_END: int = 9
+    DATABASE_URL: str = f"sqlite:///{(ROOT_DIR / 'hisabai.db').as_posix()}"
+
+    @property
+    def ai_live(self) -> bool:
+        """True when real Sarvam calls should be made."""
+        return bool(self.SARVAM_API_KEY) and not self.DEMO_MODE
+
+    @property
+    def whatsapp_live(self) -> bool:
+        return bool(self.WHATSAPP_TOKEN and self.WHATSAPP_PHONE_NUMBER_ID)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()

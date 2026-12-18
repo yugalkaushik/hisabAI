@@ -1,0 +1,157 @@
+{% extends "app/layout.html" %}
+{% from "macros.html" import wordmark, ring, avatar %}
+{% block title %}HisabAI · {{ d.merchant.shop_name }}{% endblock %}
+
+{% block content %}
+<!-- Header -->
+<header class="flex items-center justify-between px-5 pb-3 pt-5">
+  <div>
+    {{ wordmark() }}
+    <p class="mt-0.5 text-[13px] font-medium text-ink-600">{{ d.merchant.shop_name }}, {{ d.merchant.city }}</p>
+  </div>
+  <div class="flex items-center gap-2">
+    <span class="rounded-full border border-line bg-white px-2.5 py-1 text-[12px] font-semibold text-ink-600" title="Language">हिं</span>
+    <a href="/app/settings" aria-label="Settings" class="grid h-11 w-11 place-items-center rounded-full border border-line bg-white text-ink-600">
+      <i data-lucide="settings" class="h-5 w-5"></i>
+    </a>
+  </div>
+</header>
+
+<div class="space-y-3 px-4">
+  <!-- Hero balance card -->
+  <a href="/app/khata" class="hero-gradient relative block overflow-hidden rounded-card p-5 text-white shadow-card">
+    <div class="hero-dots pointer-events-none absolute inset-0 opacity-60"></div>
+    <div class="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-brand-sky/30 blur-2xl"></div>
+    <div class="relative">
+      <div class="flex items-center justify-between">
+        <span class="text-[13px] font-semibold text-white/80">Udhaar baaki</span>
+        <span class="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold">
+          <i data-lucide="book-open" class="h-3.5 w-3.5"></i> Khata
+        </span>
+      </div>
+      <div class="num mt-1 text-[40px] font-extrabold leading-tight tracking-tight"
+           x-data="countUp({{ d.outstanding }}, 'outstanding')" x-text="shown">{{ d.outstanding | inr }}</div>
+      <div class="mt-1 flex items-end justify-between gap-3">
+        <p class="text-[13px] font-medium text-white/85">from <span class="num font-bold text-white">{{ d.owing_count }}</span> customers</p>
+        <div class="text-right">
+          <svg width="120" height="36" viewBox="0 0 120 36" class="overflow-visible" aria-hidden="true">
+            <polyline points="{{ d.repayments_30d | sparkline }}" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+          </svg>
+          <p class="text-[10px] font-medium text-white/70">Repaid, last 30 days</p>
+        </div>
+      </div>
+    </div>
+  </a>
+
+  <!-- Open questions preview -->
+  {% if d.questions %}
+  <section class="space-y-2" aria-label="Questions for you">
+    <h2 class="px-1 text-[15px] font-semibold text-ink-900">Questions for you</h2>
+    {% for task in d.questions[:2] %}
+      {% include "partials/review_card.html" %}
+    {% endfor %}
+    {% if d.questions | length > 2 %}
+      <a href="/app/review" class="block text-center text-[13px] font-semibold text-brand-sky-600">See all {{ d.questions | length }} questions</a>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <!-- Primary actions -->
+  <div class="grid grid-cols-2 gap-3">
+    <a href="/app/scan" class="card flex min-h-[56px] items-center justify-center gap-2 text-[15px] font-bold text-brand-navy active:scale-[.98]">
+      <span class="grid h-9 w-9 place-items-center rounded-xl bg-brand-sky-50 text-brand-sky-600"><i data-lucide="camera" class="h-5 w-5"></i></span>
+      Click photo
+    </a>
+    <button type="button" @click="$dispatch('open-voice')"
+            class="flex min-h-[56px] items-center justify-center gap-2 rounded-card bg-brand-sky text-[15px] font-bold text-white shadow-card active:scale-[.98]">
+      <span class="grid h-9 w-9 place-items-center rounded-xl bg-white/20"><i data-lucide="mic" class="h-5 w-5"></i></span>
+      Speak
+    </button>
+  </div>
+
+  <!-- Tonight's reminders -->
+  {% with p = d.batch %}{% include "partials/batch_panel.html" %}{% endwith %}
+
+  <!-- Bento tiles -->
+  <div class="grid grid-cols-2 gap-3">
+    <a href="/app/bills" class="card block p-4">
+      <div class="flex items-center gap-2 text-[13px] font-semibold text-ink-600">
+        <i data-lucide="truck" class="h-4 w-4 text-brand-navy"></i> Supplier dues
+      </div>
+      <div class="num mt-2 text-[22px] font-extrabold text-ink-900">{{ d.supplier_due_30d | inr }}</div>
+      <p class="text-[12px] font-medium text-ink-600">in 30 days</p>
+      {% if d.next_due %}
+        <p class="mt-2 inline-flex rounded-full px-2 py-[3px] text-[11px] font-semibold {{ 'bg-warning-50 text-warning-ink' if d.next_due.days <= 3 else 'bg-[#EEF3F9] text-ink-600' }}">
+          <span class="num">{{ d.next_due.amount | inr }}</span>&nbsp;in {{ d.next_due.days }} {{ 'day' if d.next_due.days == 1 else 'days' }}
+        </p>
+      {% endif %}
+    </a>
+
+    <div class="card p-4">
+      <div class="flex items-center gap-2 text-[13px] font-semibold text-ink-600">
+        <i data-lucide="wallet" class="h-4 w-4 text-success"></i> Collected today
+      </div>
+      <div class="num mt-2 text-[22px] font-extrabold text-ink-900">{{ d.collected_today | inr }}</div>
+      <p class="text-[12px] font-medium text-ink-600">
+        {% if d.collected_count %}from {{ d.collected_count }} {{ 'customer' if d.collected_count == 1 else 'customers' }}{% else %}No repayments yet{% endif %}
+      </p>
+    </div>
+
+    <a href="/app/review" class="card relative block p-4">
+      <div class="flex items-center gap-2 text-[13px] font-semibold text-ink-600">
+        <i data-lucide="circle-help" class="h-4 w-4 text-warning"></i> Questions for you
+      </div>
+      <div class="mt-2 flex items-center gap-2">
+        <span class="num text-[22px] font-extrabold text-ink-900">{{ d.questions | length }}</span>
+        {% if d.questions %}<span class="h-2.5 w-2.5 rounded-full bg-danger" aria-label="Needs answer"></span>{% endif %}
+      </div>
+      <p class="text-[12px] font-medium text-ink-600">{% if d.questions %}AI needs your answer{% else %}AI is sure about everything{% endif %}</p>
+    </a>
+
+    <a href="/app/loan" class="card block p-4">
+      <div class="flex items-center gap-2 text-[13px] font-semibold text-ink-600">
+        <i data-lucide="landmark" class="h-4 w-4 text-brand-navy"></i> Loan readiness
+      </div>
+      <div class="mt-2 flex items-center gap-3">
+        <div class="relative">
+          {{ ring(d.loan_score, 44, 5) }}
+          <span class="num absolute inset-0 grid place-items-center text-[12px] font-extrabold text-brand-navy">{{ d.loan_score }}</span>
+        </div>
+        <div>
+          <p class="text-[13px] font-bold {{ 'text-success-ink' if d.loan_ready else 'text-ink-900' }}">{{ 'Loan-ready' if d.loan_ready else 'Not yet' }}</p>
+          <p class="text-[11px] font-medium text-ink-600">Not a credit score</p>
+        </div>
+      </div>
+    </a>
+  </div>
+
+  <!-- Activity -->
+  <section class="pt-1">
+    <div class="flex items-center justify-between px-1 pb-2">
+      <h2 class="text-[15px] font-semibold text-ink-900">Recent activity</h2>
+      <a href="/app/khata" class="text-[13px] font-semibold text-brand-sky-600">Khata</a>
+    </div>
+    <div class="card divide-y divide-line">
+      {% for a in d.activity %}
+        <a {% if a.customer_id %}href="/app/khata/{{ a.customer_id }}"{% endif %} class="flex items-center gap-3 px-4 py-3">
+          <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl
+            {{ 'bg-success-50 text-success-ink' if a.tone == 'success' else ('bg-brand-sky-50 text-brand-sky-ink' if a.tone == 'sky' else 'bg-[#EEF3F9] text-ink-600') }}">
+            <i data-lucide="{{ a.icon }}" class="h-[18px] w-[18px]"></i>
+          </span>
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-[14px] font-semibold text-ink-900">{{ a.title }}</p>
+            <p class="truncate text-[12px] font-medium text-ink-600">{{ a.detail }} · {{ a.at | when }}</p>
+          </div>
+          {% if a.amount is not none %}
+            <span class="num text-[14px] font-bold {{ 'text-success-ink' if a.tone == 'success' else 'text-ink-900' }}">
+              {{ ('+' if a.tone == 'success' else '') }}{{ a.amount | inr }}
+            </span>
+          {% endif %}
+        </a>
+      {% else %}
+        <p class="px-4 py-6 text-center text-[13px] text-ink-600">Nothing yet. Click a photo of your khata to start.</p>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "macros.html" import wordmark %}
+
+{% block scripts %}
+<script src="/static/js/recorder.js" defer></script>
+<script src="/static/js/voice.js" defer></script>
+{% endblock %}
+
+{% block body %}
+<div class="relative mx-auto flex h-[100dvh] max-w-[430px] flex-col overflow-hidden bg-canvas" x-data>
+
+  <!-- Toasts -->
+  <div class="pointer-events-none absolute inset-x-0 top-3 z-50 flex flex-col items-center gap-2 px-4" aria-live="polite">
+    <template x-for="t in $store.toasts.items" :key="t.id">
+      <div class="rise pointer-events-auto rounded-2xl bg-ink-900/95 px-4 py-2.5 text-[13px] font-medium text-white shadow-card" x-text="t.text"></div>
+    </template>
+  </div>
+
+  <main id="screen" class="no-scrollbar flex-1 overflow-y-auto pb-32">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Bottom nav -->
+  {% set nav = [
+    ("home", "/app", "house", "Home"),
+    ("khata", "/app/khata", "book-open", "Khata"),
+    ("mic", None, "mic", "Speak"),
+    ("reminders", "/app/reminders", "bell-ring", "Reminders"),
+    ("loan", "/app/loan", "landmark", "Loan"),
+  ] %}
+  <nav class="absolute inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 backdrop-blur" aria-label="Main">
+    <ul class="grid grid-cols-5 items-end px-2 pb-[max(10px,env(safe-area-inset-bottom))] pt-2">
+      {% for key, href, icon, label in nav %}
+        {% if key == "mic" %}
+          <li class="flex justify-center">
+            <button type="button" aria-label="Speak"
+                    class="mic-button -mt-7 grid h-16 w-16 place-items-center rounded-full text-white transition active:scale-95"
+                    @click="$dispatch('open-voice')">
+              <i data-lucide="mic" class="h-7 w-7"></i>
+            </button>
+          </li>
+        {% else %}
+          {% set on = (active == key) %}
+          <li>
+            <a href="{{ href }}" class="flex min-h-[44px] flex-col items-center gap-1 rounded-xl py-1 text-[11px] font-semibold {{ 'text-brand-navy' if on else 'text-ink-600' }}"
+               {% if on %}aria-current="page"{% endif %}>
+              <i data-lucide="{{ icon }}" class="h-[22px] w-[22px]"></i>
+              <span>{{ label }}</span>
+              <span class="h-1 w-1 rounded-full {{ 'bg-brand-sky' if on else 'bg-transparent' }}"></span>
+            </a>
+          </li>
+        {% endif %}
+      {% endfor %}
+    </ul>
+  </nav>
+
+  {% include "partials/voice_sheet.html" %}
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    // Live updates from other panels (payments, reminders, replies, the demo controls).
+    onHisabEvent(["khata.updated", "review.created", "batch.ready", "batch.sent", "batch.skipped", "reminder.sent", "customer.reply", "demo.time"], () => refreshScreen());
+    onHisabEvent(["batch.ready"], (d) => !document.getElementById("batch-panel") && toast(`Tonight's reminders are ready: ${d.count} people`));
+    onHisabEvent(["customer.reply"], (d) => d.name && toast(`${d.name}: "${d.text}"`));
+    onHisabEvent(["review.created"], () => toast("AI has a question for you"));
+    onHisabEvent(["demo.reset"], () => {
+      sessionStorage.clear();
+      location.href = "/app";
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "app/layout.html" %}
+{% block title %}{{ title }} · HisabAI{% endblock %}
+
+{% block content %}
+<header class="flex items-center gap-2 px-3 pb-2 pt-4">
+  <a href="/app" aria-label="Back to home" class="grid h-11 w-11 place-items-center rounded-full text-ink-900 hover:bg-white">
+    <i data-lucide="chevron-left" class="h-6 w-6"></i>
+  </a>
+  <h1 class="text-[17px] font-bold text-ink-900">{{ title }}</h1>
+</header>
+<div class="px-4 pt-6">
+  <div class="card px-6 py-12 text-center">
+    <div class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-brand-sky-50 text-brand-sky-600">
+      <i data-lucide="{{ icon }}" class="h-7 w-7"></i>
+    </div>
+    <p class="mt-4 text-[17px] font-bold text-ink-900">Coming soon</p>
+    <p class="mx-auto mt-1 max-w-[260px] text-[14px] text-ink-600">{{ note }}</p>
+    <a href="/app" class="mt-6 inline-flex h-11 items-center rounded-btn bg-brand-navy px-5 text-[14px] font-bold text-white">Back to home</a>
+  </div>
+</div>
+{% endblock %}

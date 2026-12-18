@@ -1,0 +1,89 @@
+{% extends "app/layout.html" %}
+{% from "macros.html" import avatar %}
+{% block title %}Supplier dues · HisabAI{% endblock %}
+
+{% macro bill_row(row, paid=false) -%}
+  {% set p = row.payable %}
+  <li class="flex items-center gap-3 px-4 py-3" x-data="{ ask: false }">
+    {{ avatar(row.supplier, 40, "text-[13px]") }}
+    <div class="min-w-0 flex-1">
+      <p class="truncate text-[14px] font-semibold text-ink-900">{{ row.supplier }}</p>
+      <p class="mt-0.5 flex flex-wrap items-center gap-1 text-[12px] text-ink-600">
+        {% if p.bill_number %}<span>Bill {{ p.bill_number }}</span><span aria-hidden="true">·</span>{% endif %}
+        <span>{{ p.bill_date | short_date }}</span>
+        {% if row.from_photo %}<i data-lucide="camera" class="h-3.5 w-3.5 text-ink-400" aria-label="From a photo"></i>{% endif %}
+      </p>
+      {% if not paid %}
+        <p class="mt-1 flex flex-wrap gap-1">
+          {% set tone = "bg-danger-50 text-danger-ink" if row.days < 0 else ("bg-warning-50 text-warning-ink" if row.days <= 3 else "bg-[#EEF3F9] text-ink-600") %}
+          <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold {{ tone }}">Due {{ row.when }} · {{ p.due_date | short_date }}</span>
+          {% if p.due_date_assumed %}<span class="rounded-full bg-warning-50 px-2 py-0.5 text-[11px] font-semibold text-warning-ink ring-1 ring-warning/40">Due date assumed</span>{% endif %}
+        </p>
+      {% endif %}
+    </div>
+    <div class="shrink-0 text-right">
+      <p class="num text-[15px] font-bold {{ 'text-ink-400 line-through' if paid else 'text-ink-900' }}">{{ p.amount | inr }}</p>
+      {% if not paid %}
+        <button type="button" x-show="!ask" @click="ask = true" class="mt-1 min-h-[32px] text-[12px] font-semibold text-brand-sky-600">Mark paid</button>
+        <div x-show="ask" x-cloak class="mt-1 flex items-center gap-1">
+          <button type="button" @click="ask = false" class="min-h-[32px] rounded-lg px-2 text-[12px] font-semibold text-ink-600">Nahi</button>
+          <button type="button" hx-post="/api/bills/{{ p.id }}/paid" hx-target="#screen" hx-select="#screen" hx-swap="outerHTML"
+                  class="min-h-[32px] rounded-lg bg-success px-2.5 text-[12px] font-bold text-white">Haan, paid</button>
+        </div>
+      {% else %}
+        <p class="mt-1 text-[11px] font-semibold text-success-ink">Paid</p>
+      {% endif %}
+    </div>
+  </li>
+{%- endmacro %}
+
+{% block content %}
+<header class="flex items-center gap-2 px-3 pb-2 pt-4">
+  <a href="/app" aria-label="Back to home" class="grid h-11 w-11 place-items-center rounded-full text-ink-900 hover:bg-white">
+    <i data-lucide="chevron-left" class="h-6 w-6"></i>
+  </a>
+  <h1 class="text-[17px] font-bold text-ink-900">Supplier dues</h1>
+</header>
+
+<div class="space-y-4 px-4">
+  <section class="hero-gradient relative overflow-hidden rounded-card p-5 text-white shadow-card">
+    <div class="hero-dots pointer-events-none absolute inset-0 opacity-60"></div>
+    <div class="relative">
+      <p class="text-[13px] font-semibold text-white/80">Agle 30 din mein dena hai</p>
+      <p class="num mt-1 text-[34px] font-extrabold leading-tight tracking-tight">{{ b.due_30d | inr }}</p>
+      <p class="text-[13px] font-medium text-white/85">{{ b.due_30d_count }} bills{% if b.overdue %} · <span class="font-bold">{{ b.overdue | inr }} overdue</span>{% endif %}</p>
+    </div>
+  </section>
+
+  <a href="/app/scan?kind=bill" class="card flex min-h-[56px] items-center justify-center gap-2 text-[15px] font-bold text-brand-navy active:scale-[.98]">
+    <span class="grid h-9 w-9 place-items-center rounded-xl bg-brand-sky-50 text-brand-sky-600"><i data-lucide="camera" class="h-5 w-5"></i></span>
+    Click photo of a bill
+  </a>
+
+  <section>
+    <h2 class="px-1 pb-2 text-[15px] font-semibold text-ink-900">By due date</h2>
+    {% if b.soon %}
+      <ul class="card divide-y divide-line">{% for row in b.soon %}{{ bill_row(row) }}{% endfor %}</ul>
+    {% else %}
+      <div class="card px-6 py-8 text-center">
+        <p class="text-[15px] font-semibold text-ink-900">Agle 30 din mein kuch dena nahi</p>
+        <p class="mt-1 text-[13px] text-ink-600">Supplier ke bill ki photo lijiye, hum due date yaad rakhenge.</p>
+      </div>
+    {% endif %}
+  </section>
+
+  {% if b.later %}
+  <section>
+    <h2 class="px-1 pb-2 text-[15px] font-semibold text-ink-900">Later</h2>
+    <ul class="card divide-y divide-line">{% for row in b.later %}{{ bill_row(row) }}{% endfor %}</ul>
+  </section>
+  {% endif %}
+
+  {% if b.paid %}
+  <section>
+    <h2 class="px-1 pb-2 text-[15px] font-semibold text-ink-900">Paid</h2>
+    <ul class="card divide-y divide-line">{% for row in b.paid %}{{ bill_row(row, true) }}{% endfor %}</ul>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

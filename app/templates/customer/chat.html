@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}{{ merchant.shop_name }} · WhatsApp (demo){% endblock %}
+{% block body_class %}bg-[#EFEAE2]{% endblock %}
+
+{% block body %}
+<div class="mx-auto flex h-[100dvh] max-w-[430px] flex-col bg-[#EFEAE2]">
+  <!-- Chat header (the customer's view of the shop) -->
+  <header class="flex items-center gap-3 bg-[#0F5E59] px-3 pb-3 pt-11 text-white">
+    <i data-lucide="chevron-left" class="h-6 w-6 opacity-90" aria-hidden="true"></i>
+    <div class="grid h-10 w-10 place-items-center rounded-full bg-white text-[14px] font-extrabold text-[#0F5E59]" aria-hidden="true">
+      {{ merchant.shop_name | initials }}
+    </div>
+    <div class="min-w-0 flex-1">
+      <p class="truncate text-[16px] font-semibold leading-tight">{{ merchant.shop_name }}</p>
+      <p class="truncate text-[12px] text-white/80">Business account</p>
+    </div>
+    <i data-lucide="phone" class="h-5 w-5 opacity-90" aria-hidden="true"></i>
+  </header>
+
+  <div class="bg-[#FFF6D6] px-3 py-1.5 text-center text-[11px] font-medium text-[#6B5B1F]">
+    Simulated WhatsApp for the demo · {{ customer.greeting_name or customer.display_name }}'s phone
+  </div>
+
+  <!-- Thread -->
+  <main id="thread" class="no-scrollbar flex-1 space-y-1.5 overflow-y-auto px-3 py-3" aria-live="polite">
+    {% include "partials/chat_thread.html" %}
+  </main>
+
+  <!-- Composer -->
+  <form class="flex items-end gap-2 px-2 pb-[max(10px,env(safe-area-inset-bottom))] pt-2"
+        hx-post="/api/customer/{{ customer.id }}/reply" hx-target="#thread" hx-swap="innerHTML"
+        hx-on::after-request="if (event.detail.successful) this.reset()">
+    <label class="flex min-h-[46px] flex-1 items-center rounded-3xl bg-white px-4 shadow-sm">
+      <span class="sr-only">Reply as {{ customer.display_name }}</span>
+      <input name="text" required maxlength="500" autocomplete="off" placeholder="Message"
+             class="w-full bg-transparent py-3 text-[15px] text-ink-900 outline-none placeholder:text-ink-400">
+    </label>
+    <button type="submit" aria-label="Send" class="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full bg-[#0F5E59] text-white active:scale-95">
+      <i data-lucide="send" class="h-5 w-5"></i>
+    </button>
+  </form>
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const thread = document.getElementById("thread");
+    const toBottom = () => (thread.scrollTop = thread.scrollHeight);
+    toBottom();
+    document.body.addEventListener("htmx:afterSettle", toBottom);
+
+    const me = {{ customer.id }};
+    onHisabEvent(["customer.message", "reminder.sent"], (d) => {
+      if (d.customer_id === me) htmx.ajax("GET", "/customer/{{ customer.id }}/chat", { target: "#thread", swap: "innerHTML" });
+    });
+    onHisabEvent(["demo.reset"], () => location.reload());
+  });
+</script>
+{% endblock %}

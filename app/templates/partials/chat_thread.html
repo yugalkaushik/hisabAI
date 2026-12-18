@@ -1,0 +1,22 @@
+{# From the customer's side: messages from the shop are incoming (white, left), the customer's replies are outgoing (green, right). #}
+{% set ns = namespace(day=None) %}
+{% for m in messages %}
+  {% set label = m.created_at | day_label %}
+  {% if label != ns.day %}
+    {% set ns.day = label %}
+    <div class="flex justify-center py-2">
+      <span class="rounded-lg bg-white/90 px-3 py-1 text-[11px] font-semibold text-ink-600 shadow-sm">{{ label }}</span>
+    </div>
+  {% endif %}
+  {% set mine = m.direction.value == "IN" %}
+  <div class="flex {{ 'justify-end' if mine else 'justify-start' }}">
+    <div class="rise max-w-[82%] whitespace-pre-line [overflow-wrap:anywhere] rounded-xl px-3 pb-1.5 pt-2 text-[14px] leading-snug text-[#111B21] shadow-sm
+                {{ 'rounded-tr-sm bg-[#D9FDD3]' if mine else 'rounded-tl-sm bg-white' }}">{{ m.text | linkify }}<span class="ml-3 mt-0.5 inline-flex translate-y-1 items-center gap-0.5 float-right text-[10.5px] text-[#667781]">{{ m.created_at | clock_time }}{% if mine %}<i data-lucide="check-check" class="h-3.5 w-3.5 text-[#53BDEB]" aria-label="Read"></i>{% endif %}</span></div>
+  </div>
+{% else %}
+  <div class="flex h-full items-center justify-center">
+    <p class="max-w-[240px] rounded-xl bg-white/90 px-4 py-3 text-center text-[13px] text-ink-600 shadow-sm">
+      No messages yet. Reminders from {{ merchant.shop_name }} appear here.
+    </p>
+  </div>
+{% endfor %}

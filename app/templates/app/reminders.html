@@ -1,0 +1,77 @@
+{% extends "app/layout.html" %}
+{% from "macros.html" import avatar, chip %}
+{% block title %}Reminders · HisabAI{% endblock %}
+
+{% block content %}
+<header class="px-5 pb-3 pt-5">
+  <h1 class="text-[22px] font-extrabold tracking-tight text-ink-900">Reminders</h1>
+  <p class="mt-0.5 text-[13px] font-medium text-ink-600">Polite WhatsApp reminders with a Paytm pay link. Nothing goes without your OK.</p>
+</header>
+
+<div class="space-y-4 px-4">
+  {% with p = r.panel %}{% include "partials/batch_panel.html" %}{% endwith %}
+
+  {% if r.panel.night %}
+    <p class="flex items-center gap-2 rounded-2xl bg-[#EEF3F9] px-3 py-2.5 text-[12px] font-medium text-ink-600">
+      <i data-lucide="moon" class="h-4 w-4 shrink-0 text-brand-navy"></i>
+      No messages between 9 pm and 9 am. Approved reminders go at 9 am.
+    </p>
+  {% endif %}
+
+  <!-- Replies -->
+  {% if r.replies %}
+  <section>
+    <h2 class="px-1 pb-2 text-[15px] font-semibold text-ink-900">Replies</h2>
+    <ul class="card divide-y divide-line">
+      {% for item in r.replies %}
+        {% set m = item.message %}
+        <li>
+          <a href="/app/khata/{{ item.customer.id }}" class="flex items-start gap-3 px-4 py-3">
+            {{ avatar(item.customer.display_name, 40, "text-[13px]") }}
+            <div class="min-w-0 flex-1">
+              <div class="flex items-baseline justify-between gap-2">
+                <p class="truncate text-[14px] font-semibold text-ink-900">{{ item.customer.display_name }}</p>
+                <span class="shrink-0 text-[11px] font-medium text-ink-600">{{ m.created_at | when }}</span>
+              </div>
+              <p class="truncate text-[13px] text-ink-600">"{{ m.text }}"</p>
+              {% if m.note_for_shopkeeper %}
+                <p class="mt-1.5 flex items-start gap-1.5 rounded-xl bg-brand-sky-50 px-2.5 py-1.5 text-[12px] font-medium text-brand-sky-ink">
+                  <i data-lucide="sparkles" class="mt-0.5 h-3.5 w-3.5 shrink-0"></i>{{ m.note_for_shopkeeper }}
+                </p>
+              {% endif %}
+            </div>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <!-- History -->
+  <section>
+    <h2 class="px-1 pb-2 text-[15px] font-semibold text-ink-900">Sent</h2>
+    <ul class="card divide-y divide-line">
+      {% for h in r.history %}
+        <li>
+          <a href="/app/khata/{{ h.customer.id }}" class="flex items-center gap-3 px-4 py-3">
+            {{ avatar(h.customer.display_name, 40, "text-[13px]") }}
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-[14px] font-semibold text-ink-900">{{ h.customer.display_name }}</p>
+              <p class="truncate text-[12px] font-medium text-ink-600">
+                {% if h.label == "9 am" %}Kal subah 9 baje{% else %}{{ h.at | when }}{% endif %}
+                · {{ "Batch" if h.reminder.requested_by.value == "BATCH" else ("Voice" if h.reminder.requested_by.value == "VOICE" else "Single") }}
+              </p>
+            </div>
+            <div class="flex flex-col items-end gap-1">
+              <span class="num text-[14px] font-bold text-ink-900">{{ h.reminder.amount | inr }}</span>
+              {{ chip({"label": h.label, "tone": h.tone}) }}
+            </div>
+          </a>
+        </li>
+      {% else %}
+        <li class="px-4 py-6 text-center text-[13px] text-ink-600">No reminders yet.</li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#002E6E">
+  <title>{% block title %}HisabAI{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="/static/vendor/tailwind-play.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: { navy: "#002E6E", sky: "#00BAF2", "sky-600": "#0096D6", "sky-50": "#E8F8FE", "sky-ink": "#00648A" },
+            ink: { 900: "#0B1B33", 600: "#4A5B76", 400: "#8A97AD" },
+            canvas: "#F3F7FC",
+            surface: "#FFFFFF",
+            line: "#E3EAF4",
+            success: { DEFAULT: "#12B76A", 50: "#E7F8EF", ink: "#067647" },
+            warning: { DEFAULT: "#F5A524", 50: "#FFF6E5", ink: "#9A5B00" },
+            danger: { DEFAULT: "#E5484D", 50: "#FDECEC", ink: "#B42318" },
+          },
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', '"Noto Sans Devanagari"', '"Noto Sans Tamil"', "system-ui", "sans-serif"],
+          },
+          borderRadius: { card: "20px", sheet: "28px", btn: "14px" },
+          boxShadow: {
+            card: "0 1px 2px rgba(16,24,40,.04), 0 8px 24px rgba(0,46,110,.08)",
+            mic: "0 10px 30px rgba(0,186,242,.45)",
+          },
+        },
+      },
+    };
+  </script>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/vendor/htmx.min.js" defer></script>
+  <script src="/static/vendor/lucide.min.js" defer></script>
+  <script src="/static/js/app.js" defer></script>
+  {% block scripts %}{% endblock %}
+  <script src="/static/vendor/alpine.min.js" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}bg-canvas{% endblock %}" {% block body_attrs %}{% endblock %}>
+  {% block body %}{% endblock %}
+</body>
+</html>

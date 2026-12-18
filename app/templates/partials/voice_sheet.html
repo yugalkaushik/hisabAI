@@ -94,6 +94,59 @@
                   </div>
                 </template>
 
+                <!-- Card: new customer (name not in the khata) -->
+                <template x-if="turn.card && turn.card.type === 'new_customer'">
+                  <div class="mt-2 rounded-2xl border border-line bg-white p-3 shadow-card">
+                    <p class="text-[11px] font-semibold uppercase tracking-wide text-brand-sky-ink">Naya customer</p>
+                    <template x-if="!turn.card.answered">
+                      <div class="mt-2 space-y-2.5">
+                        <label class="block">
+                          <span class="text-[12px] font-semibold text-ink-600">Naam</span>
+                          <input x-model="turn.card.name" maxlength="40" autocomplete="off"
+                                 class="mt-1 h-11 w-full rounded-xl border border-line px-3 text-[15px] font-semibold text-ink-900 outline-none focus:border-brand-sky">
+                          <span class="mt-0.5 block text-[11px] text-ink-600" x-show="turn.card.name_native" x-text="`Bola: ${turn.card.name_native}`"></span>
+                        </label>
+                        <label class="block">
+                          <span class="text-[12px] font-semibold text-ink-600">Mobile number (optional)</span>
+                          <input x-model="turn.card.phone" type="tel" inputmode="numeric" maxlength="14" placeholder="98XXXXXXXX" autocomplete="off"
+                                 class="num mt-1 h-11 w-full rounded-xl border border-line px-3 text-[15px] text-ink-900 outline-none placeholder:text-ink-400 focus:border-brand-sky">
+                        </label>
+                        <label class="flex items-start gap-2 text-[12px] text-ink-900" x-show="(turn.card.phone || '').replace(/\D/g, '').length >= 10">
+                          <input type="checkbox" x-model="turn.card.whatsapp_opt_in" class="mt-0.5 h-4 w-4 accent-[#00BAF2]">
+                          <span>WhatsApp pe reminder bhej sakte hain (customer se poochh ke)</span>
+                        </label>
+                        <div class="grid grid-cols-[1fr_auto] gap-2">
+                          <label class="flex h-11 items-center gap-1 rounded-xl border border-line px-3 focus-within:border-brand-sky">
+                            <span class="text-[15px] font-bold text-ink-600">₹</span>
+                            <span class="sr-only">Amount (optional)</span>
+                            <input x-model="turn.card.amount" inputmode="numeric" maxlength="7" placeholder="Amount (optional)" autocomplete="off"
+                                   class="num h-full w-full bg-transparent text-[15px] font-bold text-ink-900 outline-none placeholder:text-[13px] placeholder:font-medium placeholder:text-ink-400">
+                          </label>
+                          <div class="flex rounded-xl border border-line p-0.5" role="radiogroup" aria-label="Udhaar ya jama">
+                            <button type="button" role="radio" :aria-checked="turn.card.kind === 'UDHAAR'" @click="turn.card.kind = 'UDHAAR'"
+                                    class="rounded-lg px-2.5 text-[12px] font-bold" :class="turn.card.kind === 'UDHAAR' ? 'bg-brand-navy text-white' : 'text-ink-600'">Udhaar</button>
+                            <button type="button" role="radio" :aria-checked="turn.card.kind === 'PAYMENT'" @click="turn.card.kind = 'PAYMENT'"
+                                    class="rounded-lg px-2.5 text-[12px] font-bold" :class="turn.card.kind === 'PAYMENT' ? 'bg-success text-white' : 'text-ink-600'">Jama</button>
+                          </div>
+                        </div>
+                        <p class="text-[12px] font-semibold text-danger-ink" x-show="turn.card.error" x-text="turn.card.error"></p>
+                        <div class="grid grid-cols-2 gap-2">
+                          <button type="button" @click="createCustomer(turn.card)" :disabled="turn.card.saving || !(turn.card.name || '').trim()"
+                                  class="flex h-11 items-center justify-center gap-1.5 rounded-btn bg-brand-sky text-[14px] font-bold text-white active:scale-[.98] disabled:opacity-60">
+                            <span x-text="turn.card.saving ? 'Saving...' : 'Haan, bana do'"></span>
+                          </button>
+                          <button type="button" @click="turn.card.answered = 'no'" :disabled="turn.card.saving"
+                                  class="h-11 rounded-btn border border-line text-[14px] font-bold text-ink-900 active:scale-[.98]">Nahi</button>
+                        </div>
+                      </div>
+                    </template>
+                    <p class="mt-1.5 text-[13px] font-semibold text-success-ink" x-show="turn.card.answered === 'created'" x-text="turn.card.result"></p>
+                    <a class="mt-1.5 block text-[13px] font-semibold text-brand-sky-600" x-show="turn.card.answered === 'created'"
+                       :href="`/app/khata/${turn.card.customer_id}`">Khata kholo</a>
+                    <p class="mt-1.5 text-[13px] font-semibold text-ink-600" x-show="turn.card.answered === 'no'">Nahi banaya</p>
+                  </div>
+                </template>
+
                 <!-- Card: one balance -->
                 <template x-if="turn.card && turn.card.type === 'balance'">
                   <a :href="`/app/khata/${turn.card.customer_id}`" class="mt-2 flex items-center justify-between rounded-2xl border border-line bg-white px-3.5 py-3 shadow-card">

@@ -20,7 +20,7 @@ from app.models import (
     PayableStatus,
     QrSale,
 )
-from app.money import round_down_to
+from app.money import format_inr, round_down_to
 from app.services.khata import all_statuses, outstanding
 
 MIN_LOAN = 25_000
@@ -55,6 +55,11 @@ class LoanReadiness:
     loan_ready: bool
     checklist: list[CheckItem] = field(default_factory=list)
     monthly_sales_series: list[tuple[str, int]] = field(default_factory=list)
+    # How the suggested line was sized (all from Python, shown on the loan screen)
+    from_cash_gap: int = 0  # cash_gap x 1.2
+    from_sales: int = 0  # monthly_sales x 0.2
+    cap: int = 0  # min(monthly_sales x 0.5, 2,00,000)
+    sized_by: str = "sales"  # "sales" or "cash_gap": which of the two was larger
 
 
 def _month_start(d: date, months_back: int) -> date:
@@ -117,7 +122,9 @@ def compute_readiness(session: Session, merchant_id: int, now: datetime | None =
     expected = round(total_out * recovery_rate)
     cash_gap = max(0, payables_due - expected)
 
-    raw = max(cash_gap * 1.2, monthly_sales * 0.2)
+    from_gap = cash_gap * 1.2
+    from_sales = monthly_sales * 0.2
+    raw = max(from_gap, from_sales)
     cap = min(monthly_sales * 0.5, MAX_LOAN)
     suggested = round_down_to(raw, LOAN_STEP)
     suggested = int(max(MIN_LOAN, min(suggested, cap))) if cap >= MIN_LOAN else 0
@@ -171,4 +178,36 @@ def compute_readiness(session: Session, merchant_id: int, now: datetime | None =
         loan_ready=all(item.passed for item in checklist),
         checklist=checklist,
         monthly_sales_series=[(start.strftime("%b"), total) for start, total in series],
+        from_cash_gap=int(from_gap),
+        from_sales=int(from_sales),
+        cap=int(cap),
+        sized_by="cash_gap" if from_gap > from_sales else "sales",
     )
+
+
+# ---------- Offer and Key Fact Statement (demo, R22) ----------
+
+LENDER_NAME = "Partner lender (demo)"
+DEMO = "Demo"
+
+
+@dataclass(frozen=True)
+class KfsRow:
+    label: str
+    value: str
+
+
+def kfs_rows(amount: int) -> list[KfsRow]:
+    """The demo Key Fact Statement. The lender sets the real values; the screen marks every one "Demo"."""
+    return [
+        KfsRow("Lender", "Partner NBFC"),
+        KfsRow("Loan amount", f"{format_inr(amount)}"),
+        KfsRow("Tenure", f"{TENURE_MONTHS} months"),
+        KfsRow("Annual percentage rate (APR)", "Shown by lender"),
+        KfsRow("Processing fee", "Shown by lender"),
+        KfsRow("Total amount to repay", "Shown by lender"),
+        KfsRow("Repayment", "Daily or monthly, UPI Autopay to the lender"),
+        KfsRow("Money goes to", "Shop's own bank account, directly from the lender"),
+        KfsRow("Cooling-off period", "Cancel without penalty within the period the lender states"),
+        KfsRow("Grievance officer", "Named by lender"),
+    ]

@@ -34,7 +34,7 @@ from app.models import (
     Supplier,
 )
 from app.services.khata import all_statuses, customer_status, outstanding
-from app.services.loan import compute_readiness
+from app.services.loan import KfsRow, LoanReadiness, compute_readiness, kfs_rows
 from app.services.reminders import (
     BatchView,
     batch_view,
@@ -557,4 +557,52 @@ def bills_page(session: Session, merchant_id: int, paid_limit: int = 5) -> Bills
         soon=soon,
         later=later,
         paid=paid[:paid_limit],
+    )
+
+
+# ---------- Loan readiness ----------
+
+
+@dataclass(frozen=True)
+class SalesBar:
+    month: str
+    amount: int
+    pct: int  # bar height, 0 to 100, relative to the best month
+    in_average: bool  # one of the last 3 full months used for monthly_sales
+
+
+@dataclass
+class LoanPage:
+    r: LoanReadiness
+    bars: list[SalesBar]
+    due_pct: int  # bar widths for the cash gap card, relative to the larger of the two
+    expected_pct: int
+    kfs: list[KfsRow]
+    to_improve: list[str]
+
+
+IMPROVE_TIPS = {
+    "sales_history": "Paytm QR par 3 mahine ki sale chahiye.",
+    "khata_active": "Khata kam se kam 4 hafte chalayein.",
+    "recovery": "Udhaar wapas aane ki dar 30% se upar honi chahiye. Reminder bhejein.",
+    "paytm_share": "Customers ko Paytm se udhaar chukane dein (pay link ya QR).",
+}
+
+
+def loan_page(session: Session, merchant_id: int) -> LoanPage:
+    r = compute_readiness(session, merchant_id)
+    best = max((amount for _, amount in r.monthly_sales_series), default=0)
+    n = len(r.monthly_sales_series)
+    bars = [
+        SalesBar(month, amount, round(amount * 100 / best) if best else 0, i >= n - 3)
+        for i, (month, amount) in enumerate(r.monthly_sales_series)
+    ]
+    widest = max(r.payables_due_30d, r.expected_collections_30d, 1)
+    return LoanPage(
+        r=r,
+        bars=bars,
+        due_pct=round(r.payables_due_30d * 100 / widest),
+        expected_pct=round(r.expected_collections_30d * 100 / widest),
+        kfs=kfs_rows(r.suggested_loan),
+        to_improve=[IMPROVE_TIPS[c.key] for c in r.checklist if not c.passed],
     )

@@ -226,7 +226,10 @@ def test_summaries_come_from_the_database(session):
 
 
 def test_unknown_customer_and_unknown_words(session):
-    assert turn(session, "Selvi ko 200 likh do").text == "Selvi naam ka koi customer nahi mila."
+    reply = turn(session, "Selvi ko 200 likh do")
+    assert reply.text == "Selvi naam ka koi customer nahi mila. Naya customer bana dun?"
+    assert reply.card == {"type": "new_customer", "name": "Selvi", "name_native": "", "amount": 200,
+                          "kind": "UDHAAR", "with_entry": True}
     assert turn(session, "kuch bhi").text.startswith("Maaf kijiye, samajh nahi aaya.")
 
 

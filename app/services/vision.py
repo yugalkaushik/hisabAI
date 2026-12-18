@@ -326,11 +326,12 @@ def khata_prompt(year: int, names: list[str]) -> str:
     return f"""You read the OCR text of one handwritten khata (credit notebook) page from an Indian kirana shop and return its lines as JSON.
 
 Rules:
-- One row per customer line. Skip the date heading, page totals and crossed-out lines.
+- One row per customer entry (an entry may take one line or several). Skip the date heading, page totals and crossed-out lines.
 - name: the name exactly as written, in the same script. Do not correct, translate or complete it. Nicknames like "Pappu", "doodh wala" or "2nd floor" are names.
 - name_latin: the same name in Latin letters as a shopkeeper would type it, for example "पप्पू चाय" becomes "Pappu chai".
 - amount: the rupee number on that line, as an integer. If there is no number, use 0.
 - kind: PAYMENT when the line says jama, mila, जमा, मिला, received or paid, or has a minus sign. UDHAAR when it says baaki, udhaar, बाकी, उधार or only has a number. UNCLEAR if you cannot tell.
+- Some pages write one customer over several lines, like "Laeba F / Amount - 10,000 / Paid - 3000 / Udhar - 7000". Then return two rows with that name: UDHAAR for the Amount (10000) and PAYMENT for the Paid part (3000). The last "Udhar" or "Baaki" line is what is left; it is not a row. Put all the lines of that customer in raw.
 - date: YYYY-MM-DD if a date is written on the page or the line, else null. Dates are day first and the year is {year} unless written (18/12 means {year}-12-18).
 - raw: the line as written.
 - confidence: 0 to 1, how sure you are of the name and the amount. Use less than 0.8 for messy, overwritten or unclear writing.
@@ -418,10 +419,17 @@ def _ai_extract(kind: ScanKind, image: bytes, names: list[str]) -> tuple[dict, s
     return data, text, job_id
 
 
+class ScanUnreadable(Exception):
+    """The photo could not be read and sample results are off (SAMPLE_DATA=false)."""
+
+
 def extract(kind: ScanKind, image: bytes, sha: str, names: list[str]) -> Extraction:
-    """Read a photo. Never raises: any AI problem gives the fixture with used_fixture=True."""
+    """Read a photo. With SAMPLE_DATA on, any AI problem gives the sample result (used_fixture=True).
+    With it off, raises ScanUnreadable: made-up rows are never shown for a real photo."""
     started = time.perf_counter()
     if not settings.ai_live:
+        if not settings.SAMPLE_DATA:
+            raise ScanUnreadable("AI is off (no Sarvam key, or DEMO_MODE=true)")
         time.sleep(settings.SCAN_DEMO_DELAY_SECONDS)
         return Extraction(_validate(kind, load_fixture(kind, sha)), used_fixture=True,
                           seconds=time.perf_counter() - started)
@@ -430,6 +438,9 @@ def extract(kind: ScanKind, image: bytes, sha: str, names: list[str]) -> Extract
         return Extraction(_validate(kind, data), ocr_text=text, job_id=job_id,
                           seconds=time.perf_counter() - started)
     except (AIUnavailable, ValidationError, ValueError, TypeError) as exc:
+        if not settings.SAMPLE_DATA:
+            log.warning("scan could not be read: %r", exc)
+            raise ScanUnreadable(str(exc)[:300]) from exc
         log.warning("scan fell back to fixture: %r", exc)
         return Extraction(_validate(kind, load_fixture(kind, sha)), used_fixture=True,
                           error=str(exc)[:300], seconds=time.perf_counter() - started)
@@ -444,6 +455,7 @@ REASONS = {
     "two_names": "Is naam ke do customer hain",
     "which_name": "Naam pakka nahi",
     "kind": "Udhaar ya jama?",
+    "sum": "Amount, paid aur baaki ka hisaab nahi mil raha",
 }
 
 
@@ -549,18 +561,90 @@ def _entry_date(value: str | None, today: date) -> date:
     return d
 
 
+_NUMBER = r"[-:=]?\s*(?:rs\.?|₹|रु\.?)?\s*([\d,]+)"
+_LABELS = {
+    "amount": r"amount|amt|total|kul|saman|samaan|maal|bill|कुल|सामान|रकम",
+    "paid": r"paid|jama|diya|diye|mila|mile|received|recd|जमा|मिला|मिले|दिया|दिए",
+    "left": r"udhaar|udhar|udhari|baaki|baki|bakaya|balance|bal|उधार|बाकी|बकाया",
+}
+
+
+def _labelled(raw: str) -> dict[str, int]:
+    """Amounts written with a label on one customer's line(s): {"amount": 10000, "paid": 3000, "left": 7000}."""
+    found: dict[str, int] = {}
+    for key, words in _LABELS.items():
+        m = re.search(rf"(?<![\w\u0900-\u097F])(?:{words})(?![\w\u0900-\u097F])\s*" + _NUMBER, raw, flags=re.IGNORECASE)
+        if m:
+            value = _to_int(m.group(1))
+            if value:
+                found[key] = value
+    return found
+
+
+def _structured(raw: str) -> tuple[list[tuple[str, int]], bool] | None:
+    """Rows decided by Python from labelled amounts, with "sums disagree", or None to keep the AI's reading.
+
+    "Amount - 10,000 Paid - 3000 Udhar - 7000" gives UDHAAR 10000 and PAYMENT 3000 (the udhar line is
+    what is left, a check, not a row)."""
+    found = _labelled(raw)
+    amount, paid, left = found.get("amount"), found.get("paid"), found.get("left")
+    numbers = len(re.findall(r"\d[\d,]*", raw))
+    if amount and paid:
+        return [("UDHAAR", amount), ("PAYMENT", paid)], left is not None and amount - paid != left
+    if paid and not amount and not left and numbers == 1:
+        return [("PAYMENT", paid)], False
+    if (amount or left) and not paid and numbers == 1:
+        return [("UDHAAR", amount or left)], False
+    return None
+
+
+def _same_name(a: KhataRow, b: KhataRow) -> bool:
+    return _norm(a.name) == _norm(b.name) and bool(a.name.strip())
+
+
+def split_labelled(rows: list[KhataRow]) -> list[tuple[KhataRow, bool]]:
+    """Fix the AI's kind and amount where the page labels them. Consecutive rows with the same name are
+    one customer's entry written over several lines, and are read together."""
+    out: list[tuple[KhataRow, bool]] = []
+    i = 0
+    while i < len(rows):
+        j = i
+        while j + 1 < len(rows) and _same_name(rows[j + 1], rows[i]):
+            j += 1
+        if j > i:
+            block = rows[i:j + 1]
+            raw = " ".join(r.raw for r in block)
+            decided = _structured(raw)
+            if decided is not None and len(decided[0]) == 2:
+                parts, disagree = decided
+                first = block[0].model_copy(update={"raw": raw, "confidence": min(r.confidence for r in block)})
+                out += [(first.model_copy(update={"kind": k, "amount": a}), disagree) for k, a in parts]
+                i = j + 1
+                continue
+        row = rows[i]
+        decided = _structured(row.raw)
+        if decided is None:
+            out.append((row, False))
+        else:
+            parts, disagree = decided
+            out += [(row.model_copy(update={"kind": k, "amount": a}), disagree) for k, a in parts]
+        i += 1
+    return out
+
+
 def khata_table(session: Session, scan: Scan) -> KhataTable:
     """The editable table for a read khata page, with R8 review flags. Pure: writes nothing."""
     result = KhataResult.model_validate(scan.extracted_json or {})
     today = now_ist().date()
     customers = list(session.exec(select(Customer).where(Customer.merchant_id == scan.merchant_id)))
+    lines = split_labelled(result.rows)
 
-    signed = sum(r.amount if r.kind != "PAYMENT" else -r.amount for r in result.rows)
-    plain = sum(r.amount for r in result.rows)
+    signed = sum(r.amount if r.kind != "PAYMENT" else -r.amount for r, _ in lines)
+    plain = sum(r.amount for r, _ in lines)
     mismatch = result.page_total is not None and result.page_total not in (signed, plain)
 
     rows: list[TableRow] = []
-    for i, r in enumerate(result.rows):
+    for i, (r, sums_disagree) in enumerate(lines):
         customer, options, verdict = match_name([r.name, r.name_latin], customers)
         confidence = min(r.confidence, LOW_CONFIDENCE) if mismatch else r.confidence
         row = TableRow(
@@ -583,6 +667,9 @@ def khata_table(session: Session, scan: Scan) -> KhataTable:
         if r.kind == "UNCLEAR":
             row.reasons.append(REASONS["kind"])
             row.kind_flag = True
+        if sums_disagree:
+            row.reasons.append(REASONS["sum"])
+            row.amount_flag = row.kind_flag = True
         rows.append(row)
     return KhataTable(rows, result.page_total, mismatch)
 
@@ -771,7 +858,10 @@ def run_scan(engine: Engine, scan_id: int) -> None:
                       rows=count, used_fixture=result.used_fixture, seconds=round(result.seconds, 2))
             session.commit()
         except Exception as exc:  # noqa: BLE001  (show "try again" instead of a stuck screen)
-            log.exception("scan %s failed", scan_id)
+            if isinstance(exc, ScanUnreadable):
+                log.warning("scan %s not read: %s", scan_id, exc)
+            else:
+                log.exception("scan %s failed", scan_id)
             session.rollback()
             scan = session.get(Scan, scan_id)
             scan.status = ScanStatus.FAILED

@@ -36,6 +36,7 @@ def demo_state() -> dict:
         "whatsapp": "live" if settings.whatsapp_live else "simulated",
         "fake_time": fake_now_active(),
         "fake_time_from_env": bool(settings.FAKE_NOW),
+        "sample_data": settings.SAMPLE_DATA,
         "now": now.isoformat(),
         "now_label": now.strftime("%a %d %b, %I:%M %p").replace(" 0", " "),
         "quiet_hours": is_quiet_hours(now),

@@ -2,6 +2,7 @@ services:
   - type: web
     name: hisabai-hackathon-yugalkaushik
     runtime: python
+    branch: deploy/render-demo
     plan: free
     region: singapore
     buildCommand: pip install -r requirements.txt

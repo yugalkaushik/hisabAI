@@ -62,3 +62,4 @@ def no_external_ai(monkeypatch):
     monkeypatch.setattr(settings, "DEMO_MODE", True)
     monkeypatch.setattr(settings, "WHATSAPP_TOKEN", "")
     monkeypatch.setattr(settings, "SCAN_DEMO_DELAY_SECONDS", 0)
+    monkeypatch.setattr(settings, "FAKE_NOW", "")  # tests set their own clock

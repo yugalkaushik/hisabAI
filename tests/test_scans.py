@@ -465,7 +465,7 @@ def test_scan_pages_render(client):
     assert client.get("/app/bills").status_code == 200
 
 
-# ---------- Demo script, steps 1 to 8 and 10 (docs/context.md section 8) ----------
+# ---------- Demo script, steps 1 to 10 (docs/context.md section 8) ----------
 
 def test_demo_script_with_the_photo(client, engine):
     # Step 1: starting numbers.
@@ -508,6 +508,14 @@ def test_demo_script_with_the_photo(client, engine):
         "Deepak bhaiya": 440}
     sent = client.post(f"/api/reminders/batch/{batch['batch_id']}/approve", json={}).json()
     assert sent["sent"] == 5 and sent["total"] == 4300
+    # Step 9: Sunita aunty types "Monday ko dunga" in her chat (a minute later, as on stage).
+    from app import clock
+    clock.set_fake_now(clock.now_ist() + timedelta(minutes=1))
+    with Session(engine) as s:
+        sunita_id = cust(s, "Sunita aunty").id
+    client.post(f"/api/customer/{sunita_id}/reply", data={"text": "Monday ko dunga"})
+    note = "Sunita aunty: Monday (21 Dec) ko denge. Reminder tab tak band."
+    assert note in client.get("/app/reminders").text and note in client.get("/app").text
     # Step 10: the supplier bill.
     bid = client.post("/api/scan/bill", files={"image": ("bill.jpg", photo((255, 255, 255)), "image/jpeg")}).json()["scan_id"]
     b = client.get(f"/api/scan/{bid}").json()["bill"]

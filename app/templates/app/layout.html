@@ -62,7 +62,7 @@
     // Live updates from other panels (payments, reminders, replies, the demo controls).
     onHisabEvent(["khata.updated", "review.created", "batch.ready", "batch.sent", "batch.skipped", "reminder.sent", "customer.reply", "demo.time"], () => refreshScreen());
     onHisabEvent(["batch.ready"], (d) => !document.getElementById("batch-panel") && toast(`Tonight's reminders are ready: ${d.count} people`));
-    onHisabEvent(["customer.reply"], (d) => d.name && toast(`${d.name}: "${d.text}"`));
+    onHisabEvent(["customer.reply"], (d) => d.name && toast(d.note || `${d.name}: "${d.text}"`));
     onHisabEvent(["review.created"], () => toast("AI has a question for you"));
     onHisabEvent(["demo.reset"], () => {
       sessionStorage.clear();

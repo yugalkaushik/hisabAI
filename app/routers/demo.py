@@ -59,7 +59,7 @@ def reset_demo() -> dict:
 def fake_time(body: FakeTimeRequest) -> dict:
     if body.on:
         today = datetime.now(IST).date()
-        clock.set_fake_now(datetime.combine(today, FAKE_TIME_OF_DAY, IST))
+        clock.set_fake_now(datetime.combine(today, FAKE_TIME_OF_DAY, IST), ticking=True)
     else:
         clock.set_fake_now(None)
     publish("demo.time", **demo_state())

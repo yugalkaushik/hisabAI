@@ -65,7 +65,7 @@ These rules are fixed. Implement them in plain Python, not in prompts.
 - R10. Only customers with WhatsApp opt-in, not stopped and not paused, get reminders.
 - R11. The evening batch includes a customer only if: balance > 0, no reminder sent in the last 7 days, the oldest unpaid udhaar is at least 3 days old, and there is no promise date in the future. Rank by amount x days outstanding. At most 20 per batch.
 - R12. The batch is prepared when the shopkeeper taps "Prepare tonight's reminders" or says so. It is never sent without approval. The shopkeeper can send all, review first, remove people, or skip today.
-- R13. A reminder requested by voice or tap can skip the 7-day rule, but the app warns first: "{name} ko {days} din pehle reminder gaya tha. Phir bhi bhejun?"
+- R13. A reminder requested by voice or tap can skip the 7-day rule, but the app warns first: "{name} ko {days} din pehle reminder gaya tha. Phir bhi bhej doon?"
 - R14. No messages between 21:00 and 09:00 IST. At night, offer to schedule for 09:00.
 - R15. Every reminder includes the shop name, the amount, a pay link and a STOP line. Tone is always polite. Never threaten or shame.
 - R16. Customer replies: PROMISE_TO_PAY saves the promise date and pauses reminders until the day after. ALREADY_PAID or DISPUTE pauses reminders and asks the shopkeeper. STOP turns off reminders for good.
@@ -242,7 +242,7 @@ Use these as few-shot examples for the intent prompt and as test cases. Hindi ca
 | Sabse zyada kiska baaki hai? | `{"intent":"ASK_SUMMARY","summary_type":"TOP_DEBTORS"}` |
 | Supplier ko kitna dena hai? | `{"intent":"ASK_SUMMARY","summary_type":"SUPPLIER_DUES"}` |
 | Aaj ke reminder taiyaar karo | `{"intent":"PREPARE_BATCH"}` |
-| Haan / haan sab bhej do / sahi hai | `{"intent":"CONFIRM"}` |
+| Haan / haan sab bhej do / haan sabko reminder bhej dijiye / sahi hai | `{"intent":"CONFIRM"}` |
 | Ramesh ko mat bhejo, baaki bhej do | `{"intent":"CONFIRM","exclude_customer_names":["Ramesh"]}` |
 | Nahi / cancel karo | `{"intent":"CANCEL"}` |
 | How much does Ramesh owe? | `{"intent":"ASK_BALANCE","customer_name":"Ramesh"}` |
@@ -270,18 +270,18 @@ Display text is in simple Hinglish (Latin letters) so everyone can read it on sc
 | add_readback | {name}, ₹{amount} udhaar. Sahi hai? | {name_native}, ₹{amount} उधार। सही है? | {name}, ₹{amount} on credit. Correct? |
 | add_done | Likh diya. Ab {name} ka ₹{balance} baaki hai. | लिख दिया। अब {name_native} का ₹{balance} बाकी है। | Done. {name} now owes ₹{balance}. |
 | pay_readback | {name} ne ₹{amount} diye. Sahi hai? | {name_native} ने ₹{amount} दिए। सही है? | {name} paid ₹{amount}. Correct? |
-| remind_readback | {name} ko ₹{amount} ka reminder bhej du? | {name_native} को ₹{amount} का रिमाइंडर भेज दूँ? | Send {name} a reminder for ₹{amount}? |
+| remind_readback | {name} ko ₹{amount} ka reminder bhej doon? | {name_native} को ₹{amount} का रिमाइंडर भेज दूँ? | Send {name} a reminder for ₹{amount}? |
 | remind_done | Reminder app chat mein dikhaya. WhatsApp par nahi bheja. | रिमाइंडर ऐप चैट में दिखाया। व्हाट्सऐप पर नहीं भेजा। | Reminder shown in the in-app chat. Not sent on WhatsApp. |
 | remind_sent | Reminder WhatsApp par bhej diya. | रिमाइंडर व्हाट्सऐप पर भेज दिया। | Reminder sent on WhatsApp. |
-| remind_recent | {name} ko {days} din pehle reminder gaya tha. Phir bhi bhejun? | {name_native} को {days} दिन पहले रिमाइंडर गया था। फिर भी भेजूँ? | {name} got a reminder {days} days ago. Send again? |
+| remind_recent | {name} ko {days} din pehle reminder gaya tha. Phir bhi bhej doon? | {name_native} को {days} दिन पहले रिमाइंडर गया था। फिर भी भेजूँ? | {name} got a reminder {days} days ago. Send again? |
 | remind_no_optin | {name} ne WhatsApp reminder ke liye haan nahi kaha hai. Aap link khud share kar sakte hain. | {name_native} ने व्हाट्सऐप रिमाइंडर के लिए हाँ नहीं कहा है। आप लिंक खुद शेयर कर सकते हैं। | {name} has not agreed to WhatsApp reminders. You can share the link yourself. |
-| remind_night | Abhi raat hai. Kal subah 9 baje bhej du? | अभी रात है। कल सुबह 9 बजे भेज दूँ? | It is late. Send at 9 tomorrow morning? |
+| remind_night | Abhi raat hai. Kal subah 9 baje bhej doon? | अभी रात है। कल सुबह 9 बजे भेज दूँ? | It is late. Send at 9 tomorrow morning? |
 | which_one | {a} ya {b}? | {a_native} या {b_native}? | {a} or {b}? |
 | total | Kul ₹{total} udhaar baaki hai, {count} logon par. | कुल ₹{total} उधार बाकी है, {count} लोगों पर। | ₹{total} is pending from {count} customers. |
 | today | Aaj ₹{amount} wapas aaya, {count} logon se. | आज ₹{amount} वापस आया, {count} लोगों से। | ₹{amount} came back today from {count} customers. |
 | top | Sabse zyada baaki: {n1} ₹{a1}, {n2} ₹{a2}, {n3} ₹{a3}. | सबसे ज़्यादा बाकी: {n1} ₹{a1}, {n2} ₹{a2}, {n3} ₹{a3}। | Highest dues: {n1} ₹{a1}, {n2} ₹{a2}, {n3} ₹{a3}. |
 | supplier | Agle 30 din mein suppliers ko ₹{total} dena hai. Sabse pehle {supplier} ko ₹{amount}, {when} tak. | अगले 30 दिन में सप्लायर को ₹{total} देना है। सबसे पहले {supplier} को ₹{amount}, {when} तक। | You owe suppliers ₹{total} in the next 30 days. First is {supplier}, ₹{amount} by {when}. |
-| batch_ready | Aaj {count} logon ko reminder, total ₹{total}. Bhej du? | आज {count} लोगों को रिमाइंडर, कुल ₹{total}। भेज दूँ? | {count} reminders tonight, ₹{total} in total. Send them? |
+| batch_ready | Aaj {count} logon ko reminder bhej doon? Kul ₹{total}. | आज {count} लोगों को रिमाइंडर भेज दूँ? कुल ₹{total}। | {count} reminders tonight, ₹{total} total. Shall I send them? |
 | batch_done | {count} reminder bhej diye. | {count} रिमाइंडर भेज दिए। | Sent {count} reminders. |
 | cancelled | Theek hai, rehne diya. | ठीक है, रहने दिया। | Okay, cancelled. |
 | unknown | Maaf kijiye, samajh nahi aaya. Aise boliye: Ramesh ka kitna udhaar hai? | माफ़ कीजिए, समझ नहीं आया। ऐसे बोलिए: रमेश का कितना उधार है? | Sorry, I did not get that. Try: How much does Ramesh owe? |
@@ -343,7 +343,7 @@ Simple English with the Hindi words shopkeepers use.
 - Home cards: "Udhaar baaki" (₹23,400 from 41 customers), "Supplier dues" (₹31,000 in 30 days, ₹12,400 in 3 days), "Collected today", "Questions for you" (count of open review tasks).
 - Primary actions: "Click photo", "Speak" (mic), "Prepare tonight's reminders", "Loan".
 - Review card buttons: "Haan", "Nahi", "Normal sale".
-- Batch card buttons: "Sab bhejo", "Dekh ke bhejo", "Aaj nahi".
+- Batch card buttons: "Sabko reminder bhejein", "Pehle list dekh lein", "Aaj rehne dein".
 - Pay page: "Pay ₹{amount} to {shop_name}", note "Demo payment. No real money moves."
 - Loan card: "Loan readiness (not a credit score)", "Cash gap in next 30 days", "Offer from partner lender (demo)", "The lender decides".
 

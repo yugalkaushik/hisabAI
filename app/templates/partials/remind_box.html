@@ -14,7 +14,7 @@
         <button type="button" hx-post="/api/reminders/send" hx-target="#remind-box" hx-swap="outerHTML" hx-disabled-elt="this"
                 hx-vals='{"customer_id": {{ c.customer.id }}, "force": {{ "true" if (force or not night) else "false" }}, "schedule": {{ "true" if night else "false" }}}'
                 class="flex h-11 items-center justify-center gap-1.5 rounded-btn bg-brand-sky text-[14px] font-bold text-white shadow-card active:scale-[.98] disabled:opacity-60">
-          <i data-lucide="{{ 'alarm-clock' if night else 'send' }}" class="h-4 w-4"></i> {{ "Haan, 9 baje" if night else "Haan, bhejo" }}
+          <i data-lucide="{{ 'alarm-clock' if night else 'send' }}" class="h-4 w-4"></i> {{ "Haan, 9 baje bhejein" if night else "Haan, reminder bhejein" }}
         </button>
         <button type="button" hx-get="/app/khata/{{ c.customer.id }}" hx-select="#remind-box" hx-target="#remind-box" hx-swap="outerHTML"
                 class="h-11 rounded-btn border border-line bg-white text-[14px] font-bold text-ink-900 active:scale-[.98]">Rehne do</button>
@@ -33,7 +33,7 @@
     <button type="button" hx-post="/api/reminders/send" hx-vals='{"customer_id": {{ c.customer.id }}}'
             hx-target="#remind-box" hx-swap="outerHTML" hx-disabled-elt="this"
             class="flex h-12 w-full items-center justify-center gap-2 rounded-btn bg-brand-sky text-[15px] font-bold text-white shadow-card hover:bg-brand-sky-600 active:scale-[.99] disabled:opacity-60">
-      <i data-lucide="send" class="h-5 w-5"></i> Send reminder
+      <i data-lucide="send" class="h-5 w-5"></i> Reminder bhejein
     </button>
     {% if c.scheduled_reminder %}
       <p class="mt-2 text-center text-[12px] font-medium text-warning-ink">Reminder kal subah 9 baje jayega</p>

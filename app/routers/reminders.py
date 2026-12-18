@@ -112,7 +112,7 @@ def prepare(request: Request, session: Session = Depends(get_session)):
 
 @router.post("/batch/{batch_id}/approve")
 async def approve(request: Request, batch_id: int, session: Session = Depends(get_session)):
-    """"Sab bhejo", or "Dekh ke bhejo" with some people removed."""
+    """Approve all reminders or review the list and exclude selected customers."""
     data = await _payload(request)
     exclude = _int_list(data.get("exclude_customer_ids"), "exclude_customer_ids")
     merchant = get_merchant(session)

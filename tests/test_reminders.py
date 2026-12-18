@@ -84,7 +84,7 @@ def test_prepare_builds_drafts_with_pay_links_and_never_sends(session):
     view = batch_view(session, batch)
     assert {i.customer.display_name: i.amount for i in view.items} == TONIGHT
     assert view.count == 6 and view.total == 4850
-    assert view.question == "Aaj 6 logon ko reminder, total ₹4,850. Bhej du?"
+    assert view.question == "Aaj 6 logon ko reminder bhej doon? Kul ₹4,850."
 
     reminders = session.exec(select(Reminder).where(Reminder.batch_id == batch.id)).all()
     assert all(r.status == ReminderStatus.DRAFT and r.sent_at is None for r in reminders)
@@ -248,12 +248,12 @@ def test_single_reminder_warns_about_7_day_rule(session):
     gupta = cust(session, "Gupta ji medical")
     first = request_reminder(session, mid(session), gupta.id)
     assert first.status == "confirm_recent"
-    assert first.message == "Gupta ji medical ko 3 din pehle reminder gaya tha. Phir bhi bhejun?"
+    assert first.message == "Gupta ji medical ko 3 din pehle reminder gaya tha. Phir bhi bhej doon?"
     assert len(out_messages(session, gupta)) == 1  # only the old one
 
     again = request_reminder(session, mid(session), gupta.id, force=True)
     assert again.status == "sent" and len(out_messages(session, gupta)) == 2
-    assert request_reminder(session, mid(session), gupta.id).message.endswith("ko aaj hi reminder gaya tha. Phir bhi bhejun?")
+    assert request_reminder(session, mid(session), gupta.id).message.endswith("ko aaj hi reminder gaya tha. Phir bhi bhej doon?")
 
 
 def test_single_reminder_respects_promise_and_opt_in(session):
@@ -277,7 +277,7 @@ def test_single_reminder_at_night_offers_9_am(session):
     clock.set_fake_now(at(21, 30))
     arif = cust(session, "Arif bhai")
     ask = request_reminder(session, mid(session), arif.id)
-    assert ask.status == "confirm_night" and ask.message == "Abhi raat hai. Kal subah 9 baje bhej du?"
+    assert ask.status == "confirm_night" and ask.message == "Abhi raat hai. Kal subah 9 baje bhej doon?"
     done = request_reminder(session, mid(session), arif.id, schedule=True)
     assert done.status == "scheduled" and done.reminder.scheduled_for == at(9, 0, days=1)
     assert out_messages(session, arif) == []
@@ -369,8 +369,8 @@ def test_batch_over_http(client, engine):
     body = r.json()
     assert body["count"] == 6 and body["total"] == 4850
     home = client.get("/app").text
-    assert "Aaj 6 logon ko reminder, total ₹4,850. Bhej du?" in home
-    for label in ("Sab bhejo", "Dekh ke bhejo", "Aaj nahi"):
+    assert "Aaj 6 logon ko reminder bhej doon? Kul ₹4,850." in home
+    for label in ("Sabko reminder bhejein", "Pehle list dekh lein", "Aaj rehne dein"):
         assert label in home
 
     with Session(engine) as s:
@@ -388,7 +388,7 @@ def test_batch_over_http(client, engine):
 
 def test_prepare_partial_and_bad_input(client):
     r = client.post("/api/reminders/prepare", headers={"HX-Request": "true"})
-    assert 'id="batch-panel"' in r.text and "Sab bhejo" in r.text
+    assert 'id="batch-panel"' in r.text and "Sabko reminder bhejein" in r.text
     assert client.post("/api/reminders/batch/999/approve", json={}).status_code == 404
     assert client.post("/api/reminders/batch/1/approve", json={"exclude_customer_ids": ["x"]}).status_code == 422
     assert client.post("/api/reminders/send", json={"customer_id": 99999}).status_code == 404
@@ -400,7 +400,8 @@ def test_send_reminder_box_flow(client, engine):
         gupta_id = cust(s, "Gupta ji medical").id
     hx = {"HX-Request": "true"}
     ask = client.post("/api/reminders/send", data={"customer_id": gupta_id}, headers=hx)
-    assert "3 din pehle reminder gaya tha. Phir bhi bhejun?" in ask.text and "Haan, bhejo" in ask.text
+    assert "3 din pehle reminder gaya tha. Phir bhi bhej doon?" in ask.text
+    assert "Haan, reminder bhejein" in ask.text
     assert re.search(r'"force": true', ask.text)
     sent = client.post("/api/reminders/send", data={"customer_id": gupta_id, "force": "true"}, headers=hx)
     assert "Reminder app chat mein dikhaya." in sent.text and "toast" in sent.headers["HX-Trigger"]

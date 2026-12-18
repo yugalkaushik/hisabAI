@@ -318,8 +318,8 @@ Intent handling:
 | `ASK_BALANCE` | Reply with balance and age from DB: "Ramesh doodh wala ka ₹1,200 baaki hai, 15 din se." Set `last_customer_id`. |
 | `ADD_UDHAAR` | Create `PendingAction`. Read back: "Ramesh doodh wala, ₹300 udhaar. Sahi hai?" Show action card with Haan / Nahi. |
 | `RECORD_PAYMENT` | Same as above with kind PAYMENT ("Ramesh ne ₹500 diye"). |
-| `SEND_REMINDER` | Customer from slot, else `last_customer_id`. Check rules (section 7.5). Read back: "Ramesh doodh wala ko ₹1,200 ka reminder bhej du?" On "haan", send now. |
-| `PREPARE_BATCH` | Same as tapping "Prepare tonight's reminders". Speak the batch card: "Aaj 6 logon ko reminder, total ₹4,850. Bhej du?" A following CONFIRM (with optional `exclude_customer_names`) approves it. |
+| `SEND_REMINDER` | Customer from slot, else `last_customer_id`. Check rules (section 7.5). Read back: "Ramesh doodh wala ko ₹1,200 ka reminder bhej doon?" On "haan", send now. |
+| `PREPARE_BATCH` | Same as tapping "Prepare tonight's reminders". Speak the batch card: "Aaj 6 logon ko reminder bhej doon? Kul ₹4,850." A following CONFIRM (with optional `exclude_customer_names`) approves it. |
 | `ASK_SUMMARY` | `TOTAL_UDHAAR`, `TODAY_COLLECTION`, `TOP_DEBTORS`, `SUPPLIER_DUES`. All numbers from DB. |
 | `CONFIRM` / `CANCEL` | Execute or cancel the latest `WAITING` pending action (expires after 2 minutes). |
 | `UNKNOWN` | "Maaf kijiye, samajh nahi aaya. Aise boliye: Ramesh ka kitna udhaar hai?" |
@@ -364,9 +364,9 @@ The rule is "ask once, then remember". A UPI name is matched automatically only 
 - The oldest unpaid udhaar is at least 3 days old.
 - Rank by `amount * days_outstanding`, take at most 20.
 
-**Evening batch:** in the prototype the batch is built only when the shopkeeper taps "Prepare tonight's reminders" (or says "aaj ke reminder taiyaar karo"). An optional 19:00 IST scheduler exists behind `AUTO_BATCH=true` and is off by default. Build a `ReminderBatch` with `Reminder` drafts and create a `PayLink` per reminder. Emit `batch.ready`. The merchant app shows a card: "Aaj 6 logon ko reminder. Total ₹4,850. Bhej du?" with three buttons: Sab bhejo, Dekh ke bhejo, Aaj nahi. The shopkeeper can also say "haan, sab bhej do" or "Ramesh ko mat bhejo".
+**Evening batch:** in the prototype the batch is built only when the shopkeeper taps "Prepare tonight's reminders" (or says "aaj ke reminder taiyaar karo"). An optional 19:00 IST scheduler exists behind `AUTO_BATCH=true` and is off by default. Build a `ReminderBatch` with `Reminder` drafts and create a `PayLink` per reminder. Emit `batch.ready`. The merchant app shows a card: "Aaj 6 logon ko reminder bhej doon? Kul ₹4,850." with three buttons: "Sabko reminder bhejein", "Pehle list dekh lein", "Aaj rehne dein". The shopkeeper can also say "haan, sabko reminder bhej dijiye" or "Ramesh ko mat bhejo".
 
-**Single reminder by voice or tap:** skips the 7-day rule but warns: "2 din pehle reminder gaya tha. Phir bhi bhejun?" Opt-in is still required. If it is quiet hours (21:00 to 09:00), offer to schedule for 09:00.
+**Single reminder by voice or tap:** skips the 7-day rule but warns: "2 din pehle reminder gaya tha. Phir bhi bhej doon?" Opt-in is still required. If it is quiet hours (21:00 to 09:00), offer to schedule for 09:00.
 
 **Sending:** this prototype has no real payment-provider integration. Simulated pay links are opt-in (`SIMULATED_PAYMENTS=true`) and are clearly labeled; a click updates the local ledger but moves no real money. Live Cloud API delivery is therefore restricted to the configured test recipient (`DEMO_CUSTOMER_PHONE`) and requires the token, phone-number ID, approved template name, and public HTTPS `BASE_URL`. Other recipients remain in the local preview. Failed API calls remain `FAILED` and are not reported as sent.
 

@@ -545,7 +545,7 @@ class BatchResult:
 def approve_batch(
     session: Session, batch: ReminderBatch, exclude_customer_ids: list[int] | None = None
 ) -> BatchResult:
-    """The shopkeeper said "Sab bhejo" (or removed some people first). Commits.
+    """The shopkeeper approved all or selected reminders. Commits.
 
     At night the reminders are scheduled for 9 am instead of sent (R14).
     """

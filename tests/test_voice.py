@@ -55,6 +55,8 @@ PHRASES = [
     ("Aaj ke reminder taiyaar karo", "PREPARE_BATCH", None, None, None, []),
     ("Haan", "CONFIRM", None, None, None, []),
     ("haan sab bhej do", "CONFIRM", None, None, None, []),
+    ("Sabko reminder bhejein", "CONFIRM", None, None, None, []),
+    ("haan, sabko reminder bhej dijiye", "CONFIRM", None, None, None, []),
     ("sahi hai", "CONFIRM", None, None, None, []),
     ("Ramesh ko mat bhejo, baaki bhej do", "CONFIRM", None, None, None, ["Ramesh"]),
     ("Nahi", "CANCEL", None, None, None, []),
@@ -163,7 +165,7 @@ def test_demo_step_5_reminder_by_voice(session):
     ramesh = cust(session, "Ramesh doodh wala")
     assert turn(session, "Ramesh doodh wala ka kitna baaki hai").card["amount"] == 1200
     ask = turn(session, "Reminder bhej do")  # "use last customer"
-    assert ask.text == "Ramesh doodh wala ko ₹1,200 ka reminder bhej du?"
+    assert ask.text == "Ramesh doodh wala ko ₹1,200 ka reminder bhej doon?"
     assert session.exec(select(CustomerMessage).where(CustomerMessage.customer_id == ramesh.id)).all() == []
     assert turn(session, "haan").text == "Reminder app chat mein dikhaya. WhatsApp par nahi bheja."
     [msg] = session.exec(select(CustomerMessage).where(CustomerMessage.customer_id == ramesh.id,
@@ -173,12 +175,12 @@ def test_demo_step_5_reminder_by_voice(session):
 
 def test_reminder_warnings_by_voice(session):
     assert turn(session, "Gupta ji ko reminder bhejo").text == \
-        "Gupta ji medical ko 3 din pehle reminder gaya tha. Phir bhi bhejun?"
+        "Gupta ji medical ko 3 din pehle reminder gaya tha. Phir bhi bhej doon?"
     assert turn(session, "nahi").text == "Theek hai, rehne diya."
     assert "haan nahi kaha" in turn(session, "Kavita madam ko reminder bhejo").text  # no opt-in: no question
 
     clock.set_fake_now(clock.now_ist().replace(hour=22))
-    assert turn(session, "Arif ko reminder bhejo").text == "Abhi raat hai. Kal subah 9 baje bhej du?"
+    assert turn(session, "Arif ko reminder bhejo").text == "Abhi raat hai. Kal subah 9 baje bhej doon?"
     scheduled = turn(session, "haan")
     assert scheduled.text == "Arif bhai ka reminder kal subah 9 baje ke liye schedule kiya. Abhi nahi bheja."
     assert scheduled.card == {"type": "scheduled", "text": "Schedule hua. Abhi nahi bheja."}
@@ -219,7 +221,7 @@ def test_asks_for_the_amount(session):
 
 def test_batch_by_voice_with_one_left_out(session):
     ask = turn(session, "Aaj ke reminder taiyaar karo")
-    assert ask.text == "Aaj 6 logon ko reminder, total ₹4,850. Bhej du?"
+    assert ask.text == "Aaj 6 logon ko reminder bhej doon? Kul ₹4,850."
     assert len(ask.card["lines"]) == 6
     done = turn(session, "Arif ko mat bhejo, baaki bhej do")
     assert done.text == "5 reminder app chat mein dikhaye. WhatsApp par nahi bheje. Arif bhai ko nahi bheja."

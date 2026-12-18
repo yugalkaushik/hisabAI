@@ -107,7 +107,7 @@ A clean, modern Indian fintech app that feels trustworthy and friendly, in the s
 - **Review card** ("ask, don't guess"): warning tint, a small "AI is not sure" label, the question, and big one-tap answers.
 - **Camera sheet**: full-screen dark preview with a frame guide ("Fit the page inside"), a large white shutter button, Switch camera, Upload from gallery, then a preview with Retake and Use photo. While the AI reads, show the photo with a scanning shimmer and "Padh raha hai..." (reading).
 - **Scan result table**: editable cells, yellow cells for low confidence, a "New customer" tag, and a sticky "Confirm and save" button.
-- **Batch card**: "Aaj 6 logon ko reminder. Total ₹4,850." Avatar stack of the 6 customers, and the three buttons "Sab bhejo", "Dekh ke bhejo", "Aaj nahi". "Dekh ke bhejo" opens a checklist with toggles.
+- **Batch card**: "Aaj 6 logon ko reminder bhej doon? Kul ₹4,850." Avatar stack of the 6 customers, and the three buttons "Sabko reminder bhejein", "Pehle list dekh lein", "Aaj rehne dein". "Pehle list dekh lein" opens a checklist with toggles.
 - **Loan screen**: gradient header with the readiness ring (score out of 100), "Loan readiness (not a credit score)", a cash gap card with a simple bar comparing "Due to suppliers" and "Expected collections", a 6-month QR sales bar chart, the 4-item checklist with green ticks, and the offer card ("Offer from partner lender (demo)", ₹50,000, 6 months, "Rate shown by lender", "The lender decides") with a "View KFS (demo)" sheet.
 - **Bottom nav** (merchant app): Home, Khata, Mic (centre), Reminders, Loan. Active item in navy with a small sky dot.
 - **Toasts**: top of the phone screen, rounded, auto-hide after 3 s.

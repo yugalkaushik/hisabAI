@@ -232,7 +232,10 @@ def parse_rules(text: str) -> Intent:
         return Intent(intent=IntentType.CANCEL)
     if short and (_has(t, _CONFIRM_WORDS) or t in {"bhej do", "sab bhej do", "likh do", "kar do"}):
         return Intent(intent=IntentType.CONFIRM)
-    if _has(t, ("haan sab bhej", "sab bhej do", "haan bhej do", "हाँ सब भेज", "sab bhejo")):
+    if _has(t, (
+        "haan sab bhej", "sab bhej do", "haan bhej do", "हाँ सब भेज", "sab bhejo",
+        "sabko reminder bhej", "sab reminders bhej",
+    )):
         return Intent(intent=IntentType.CONFIRM)
 
     if reminder and _has(t, ("mat", "मत", "dont", "don't", "nahi")) and not _has(t, ("baaki", "baki", "बाकी")):

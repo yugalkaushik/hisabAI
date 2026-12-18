@@ -57,7 +57,7 @@
   });
 
   document.addEventListener("alpine:init", () => {
-    // Tonight's batch card. "Dekh ke bhejo" lets the shopkeeper switch people off before sending.
+    // Tonight's batch card lets the shopkeeper review recipients before sending.
     // The count and total shown here are display only: the server works out what is sent.
     Alpine.data("batchCard", (ids, amounts) => ({
       review: false,

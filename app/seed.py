@@ -477,30 +477,78 @@ def seed_showcase(session: Session, now: datetime | None = None) -> Merchant:
 
     specs = [
         NamedCustomer(
-            "Demo Ramesh", "Ramesh Demo", "डेमो रमेश", "Ramesh ji",
-            ["Demo Ramesh", "Ramesh Demo"], ["ramesh.demo"], True,
-            [(U, 2500, 14, PHOTO, ""), (P, 1000, 10, QR, "RAMESH DEMO")],
+            "Ramesh Kumar", "Ramesh Kumar", "रमेश कुमार", "Ramesh ji",
+            ["Ramesh", "Ramesh Kumar"], ["ramesh kumar"], True,
+            [(U, 2500, 14, PHOTO, ""), (P, 1000, 10, QR, "RAMESH KUMAR")],
         ),
         NamedCustomer(
-            "Demo Sunita", "Sunita Demo", "डेमो सुनीता", "Sunita ji",
-            ["Demo Sunita", "Sunita Demo"], ["sunita.demo"], False,
+            "Sunita Verma", "Sunita Verma", "सुनीता वर्मा", "Sunita ji",
+            ["Sunita", "Sunita Verma"], ["sunita verma"], True,
             [(U, 1000, 12, PHOTO, ""), (P, 600, 8, MANUAL, "")],
         ),
         NamedCustomer(
-            "Demo Arif", "Arif Demo", "डेमो आरिफ़", "Arif ji",
-            ["Demo Arif", "Arif Demo"], ["arif.demo"], False,
+            "Arif Khan", "Arif Khan", "आरिफ़ ख़ान", "Arif ji",
+            ["Arif", "Arif Khan"], ["arif khan"], False,
             [(U, 500, 2, VOICE, "")],
+        ),
+        NamedCustomer(
+            "Neha Sharma", "Neha Sharma", "नेहा शर्मा", "Neha ji",
+            ["Neha", "Neha Sharma"], ["neha sharma"], True,
+            [(U, 1200, 15, PHOTO, ""), (P, 250, 12, MANUAL, "")],
+        ),
+        NamedCustomer(
+            "Vikas Yadav", "Vikas Yadav", "विकास यादव", "Vikas ji",
+            ["Vikas", "Vikas Yadav"], ["vikas yadav"], False,
+            [(U, 850, 10, VOICE, "")],
+        ),
+        NamedCustomer(
+            "Kavita Singh", "Kavita Singh", "कविता सिंह", "Kavita ji",
+            ["Kavita", "Kavita Singh"], ["kavita singh"], False,
+            [(U, 700, 6, PHOTO, "")],
         ),
     ]
     existing = {
         customer.display_name: customer
         for customer in session.exec(select(Customer).where(Customer.merchant_id == merchant.id))
     }
+    legacy_names = {
+        "Demo Ramesh": (specs[0], "Ramesh Demo"),
+        "Demo Sunita": (specs[1], "Sunita Demo"),
+        "Demo Arif": (specs[2], "Arif Demo"),
+    }
+    for old_name, (spec, old_latin_name) in legacy_names.items():
+        customer = existing.get(old_name)
+        if customer is None or customer.name_latin != old_latin_name:
+            continue
+        if spec.display_name in existing:
+            raise ValueError(f"Cannot rename showcase customer {old_name}: {spec.display_name} already exists.")
+        customer.display_name = spec.display_name
+        customer.name_latin = spec.name_latin
+        customer.name_native = spec.name_native
+        customer.greeting_name = spec.greeting_name
+        customer.aliases = list(spec.aliases)
+        customer.upi_names = list(spec.upi_names)
+        customer.whatsapp_opt_in = spec.opt_in
+        if spec.opt_in and customer.opt_in_at is None:
+            customer.opt_in_at = _at(merchant.khata_started_on, 11)
+        if old_name == "Demo Ramesh" and settings.DEMO_CUSTOMER_PHONE:
+            customer.phone = settings.DEMO_CUSTOMER_PHONE
+        session.add(customer)
+        existing.pop(old_name)
+        existing[spec.display_name] = customer
+        if old_name == "Demo Ramesh":
+            payments = session.exec(select(Payment).where(Payment.matched_customer_id == customer.id)).all()
+            for payment in payments:
+                if payment.payer_name == "RAMESH DEMO":
+                    payment.payer_name = "RAMESH KUMAR"
+                    payment.payer_vpa = _vpa(customer.name_latin)
+                    session.add(payment)
+
     showcase_customers: dict[str, Customer] = {}
     for index, spec in enumerate(specs, start=901):
         customer = existing.get(spec.display_name)
         if customer is None:
-            phone = settings.DEMO_CUSTOMER_PHONE if spec.display_name == "Demo Ramesh" else ""
+            phone = settings.DEMO_CUSTOMER_PHONE if spec.display_name == "Ramesh Kumar" else ""
             customer = Customer(
                 merchant_id=merchant.id,
                 display_name=spec.display_name,
@@ -535,12 +583,12 @@ def seed_showcase(session: Session, now: datetime | None = None) -> Merchant:
                         created_at=_at(on, 11, 30),
                     )
                 )
-        elif spec.display_name == "Demo Ramesh" and settings.DEMO_CUSTOMER_PHONE:
+        elif spec.display_name == "Ramesh Kumar" and settings.DEMO_CUSTOMER_PHONE:
             customer.phone = settings.DEMO_CUSTOMER_PHONE
             session.add(customer)
         showcase_customers[spec.display_name] = customer
 
-    ramesh = showcase_customers["Demo Ramesh"]
+    ramesh = showcase_customers["Ramesh Kumar"]
     extra_payment = session.exec(
         select(LedgerEntry).where(
             LedgerEntry.merchant_id == merchant.id,
@@ -550,7 +598,7 @@ def seed_showcase(session: Session, now: datetime | None = None) -> Merchant:
     ).first()
     if extra_payment is None:
         paid_on = today - timedelta(days=5)
-        payment = _add_qr_payment(session, merchant, ramesh, 500, paid_on, "RAMESH DEMO")
+        payment = _add_qr_payment(session, merchant, ramesh, 500, paid_on, "RAMESH KUMAR")
         session.add(
             LedgerEntry(
                 merchant_id=merchant.id,
@@ -583,6 +631,14 @@ def seed_showcase(session: Session, now: datetime | None = None) -> Merchant:
     supplier = session.exec(
         select(Supplier).where(Supplier.merchant_id == merchant.id, Supplier.name == "Demo Supplier")
     ).first()
+    named_supplier = session.exec(
+        select(Supplier).where(Supplier.merchant_id == merchant.id, Supplier.name == "Agarwal Traders")
+    ).first()
+    if supplier is not None and named_supplier is None:
+        supplier.name = "Agarwal Traders"
+        session.add(supplier)
+        named_supplier = supplier
+    supplier = named_supplier
     if supplier is None:
         supplier = Supplier(merchant_id=merchant.id, name="Demo Supplier")
         session.add(supplier)

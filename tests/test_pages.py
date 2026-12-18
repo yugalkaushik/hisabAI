@@ -59,7 +59,7 @@ def test_customer_detail(client, engine):
     html = client.get(f"/app/khata/{cid}").text
     assert "₹1,200" in html and "15 din se" in html
     assert html.count("Udhaar") >= 2
-    assert "Send reminder" in html
+    assert "Reminder bhejein" in html
 
     raju = client.get(f"/app/khata/{customer_id(engine, 'Raju driver')}").text
     assert "4 din mein de dunga" in raju and "Promise:" in raju

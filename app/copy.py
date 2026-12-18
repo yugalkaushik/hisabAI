@@ -41,7 +41,7 @@ VOICE: dict[str, dict[str, str]] = {
         "en": "Saved. {name} now owes ₹{balance}.",
     },
     "remind_readback": {
-        "display_hi": "{name} ko ₹{amount} ka reminder bhej du?",
+        "display_hi": "{name} ko ₹{amount} ka reminder bhej doon?",
         "speak_hi": "{name_native} को ₹{amount} का रिमाइंडर भेज दूँ?",
         "en": "Send {name} a reminder for ₹{amount}?",
     },
@@ -66,7 +66,7 @@ VOICE: dict[str, dict[str, str]] = {
         "en": "The WhatsApp reminder to {name} was not confirmed. Check the setup or number before retrying.",
     },
     "remind_recent": {
-        "display_hi": "{name} ko {days} din pehle reminder gaya tha. Phir bhi bhejun?",
+        "display_hi": "{name} ko {days} din pehle reminder gaya tha. Phir bhi bhej doon?",
         "speak_hi": "{name_native} को {days} दिन पहले रिमाइंडर गया था। फिर भी भेजूँ?",
         "en": "{name} got a reminder {days} days ago. Send again?",
     },
@@ -76,7 +76,7 @@ VOICE: dict[str, dict[str, str]] = {
         "en": "{name} has not agreed to WhatsApp reminders. You can share the link yourself.",
     },
     "remind_night": {
-        "display_hi": "Abhi raat hai. Kal subah 9 baje bhej du?",
+        "display_hi": "Abhi raat hai. Kal subah 9 baje bhej doon?",
         "speak_hi": "अभी रात है। कल सुबह 9 बजे भेज दूँ?",
         "en": "It is late. Send at 9 tomorrow morning?",
     },
@@ -86,12 +86,12 @@ VOICE: dict[str, dict[str, str]] = {
         "en": "Scheduled. Not sent yet.",
     },
     "remind_recent_today": {
-        "display_hi": "{name} ko aaj hi reminder gaya tha. Phir bhi bhejun?",
+        "display_hi": "{name} ko aaj hi reminder gaya tha. Phir bhi bhej doon?",
         "speak_hi": "{name_native} को आज ही रिमाइंडर गया था। फिर भी भेजूँ?",
         "en": "{name} got a reminder today. Send again?",
     },
     "remind_promise": {
-        "display_hi": "{name} ne {date} tak dene ko kaha hai. Phir bhi bhejun?",
+        "display_hi": "{name} ne {date} tak dene ko kaha hai. Phir bhi bhej doon?",
         "speak_hi": "{name_native} ने {date} तक देने को कहा है। फिर भी भेजूँ?",
         "en": "{name} promised to pay by {date}. Send anyway?",
     },
@@ -176,9 +176,9 @@ VOICE: dict[str, dict[str, str]] = {
         "en": "You owe suppliers ₹{total} in the next 30 days. First is {supplier}, ₹{amount} by {when}.",
     },
     "batch_ready": {
-        "display_hi": "Aaj {count} logon ko reminder, total ₹{total}. Bhej du?",
-        "speak_hi": "आज {count} लोगों को रिमाइंडर, कुल ₹{total}। भेज दूँ?",
-        "en": "{count} reminders tonight, ₹{total} in total. Send them?",
+        "display_hi": "Aaj {count} logon ko reminder bhej doon? Kul ₹{total}.",
+        "speak_hi": "आज {count} लोगों को रिमाइंडर भेज दूँ? कुल ₹{total}।",
+        "en": "{count} reminders tonight, ₹{total} total. Shall I send them?",
     },
     "batch_empty": {
         "display_hi": "Aaj kisi ko reminder bhejne ki zaroorat nahi hai.",

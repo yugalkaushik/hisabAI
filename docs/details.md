@@ -63,7 +63,7 @@ What we know and what we still need to check:
 | Reminder by voice | "Reminder bhej do" | App confirms, then sends a WhatsApp reminder with a Paytm payment link. |
 | Supplier bills | Takes a photo of a supplier bill | AI reads supplier, amount and due date. HisabAI shows what is due and when. |
 | Money picture | Opens the app | "₹23,400 stuck with 41 customers. ₹31,000 due to suppliers by Friday." |
-| Evening reminders | Taps "Sab bhejo" or says "haan" | AI picks who to remind and writes polite messages. Nothing is sent without approval. |
+| Evening reminders | Taps "Sabko reminder bhejein" or says "haan" | AI picks who to remind and writes polite messages. Nothing is sent without approval. |
 | Auto update | Nothing | When a customer pays on Paytm QR or the link, the khata updates and the Soundbox says "₹300 mila, khata update ho gaya". |
 | Ask, don't guess | Answers one-tap questions | "₹500 R KUMAR se aaya. Kya ye Ramesh hai?" The app learns from the answer. |
 | Customer replies | Nothing | AI reads replies such as "Monday ko dunga" and pauses reminders until then. |
@@ -76,7 +76,7 @@ What we know and what we still need to check:
 
 **Daily use:** speak new udhaar entries, ask questions, answer the occasional one-tap question. Payments through Paytm update the khata without any action.
 
-**Every evening:** one card: "Aaj 6 logon ko reminder. Total ₹4,850. Bhej du?" The shopkeeper can send all, check first, remove a name, or skip today.
+**Every evening:** one card: "Aaj 6 logon ko reminder bhej doon? Kul ₹4,850." The shopkeeper can send all, review first, remove a name, or skip today.
 
 **When the shop needs money:** the loan card shows the cash gap and an offer. The shopkeeper sees the Key Fact Statement and accepts with the lender.
 
@@ -284,10 +284,10 @@ Everything is done live by hand: we speak into the mic and click real photos. No
 2. **Money picture (10 s):** the home screen shows "₹23,400 stuck with 41 customers. ₹31,000 due to suppliers, ₹12,400 by Friday."
 3. **Photo (30 s):** tap "Click photo" and photograph today's notebook page. The table appears. The "Arif 150" row is yellow because the writing is unclear. Fix it and confirm.
 4. **Voice entry (25 s):** tap the mic and say "Ramesh ko 300 aur likh do." The app asks "Ramesh doodh wala ya Ramesh Sharma?" Tap doodh wala. It reads back "Ramesh doodh wala, ₹300 udhaar. Sahi hai?" Say "haan".
-5. **Ask and remind (25 s):** "Ramesh ka kitna udhaar hai?" The app answers by voice: "₹1,500 baaki hai, 15 din se." Say "Reminder bhej do." It asks "Ramesh doodh wala ko ₹1,500 ka reminder bhej du?" Say "haan". A real phone in the room (or the on-screen customer phone) buzzes with the WhatsApp reminder and a payment link.
+5. **Ask and remind (25 s):** "Ramesh ka kitna udhaar hai?" The app answers by voice: "₹1,500 baaki hai, 15 din se." Say "Reminder bhej do." It asks "Ramesh doodh wala ko ₹1,500 ka reminder bhej doon?" Say "haan". A real phone in the room (or the on-screen customer phone) buzzes with the WhatsApp reminder and a payment link.
 6. **Payment (20 s):** on that phone, open the link and pay ₹1,000 of the ₹1,500 (demo). The Soundbox says "₹1,000 mila, khata update ho gaya". Ramesh now owes ₹500.
 7. **Ask, don't guess (15 s):** from the demo controls, send a QR payment "R KUMAR ₹500". The app asks "₹500 R KUMAR se aaya. Kya ye Ramesh doodh wala hai?" Tap yes. The balance turns zero, and next time "R KUMAR" is matched without asking.
-8. **Evening batch (20 s):** tap "Prepare tonight's reminders". The card says "5 logon ko reminder. Bhej du?" Say "haan, sab bhej do".
+8. **Evening batch (20 s):** tap "Prepare tonight's reminders". The card says "5 logon ko reminder bhej doon?" Say "haan, sabko reminder bhej dijiye".
 9. **Reply (15 s):** in Sunita aunty's chat, type "Monday ko dunga". The app shows "Sunita aunty: Monday ({date}) ko dengi. Reminders tab tak band."
 10. **Bill and loan (25 s):** click a photo of a supplier bill. "Gupta Namkeen, ₹4,250, 15 din mein." Open the loan card: cash gap, a ₹50,000 working capital offer from a partner lender (demo). "The lender decides. We only used Paytm-verified data."
 11. **Close (10 s):** "Shopkeepers will not type. So we let them talk. Paytm turns the notebook into collected cash and a loan-ready shop."

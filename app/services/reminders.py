@@ -214,6 +214,24 @@ def _still_wanted(session: Session, customer: Customer, since: datetime | None) 
     return not (since is not None and last is not None and last >= since)
 
 
+def withdraw_pending(session: Session, customer_id: int) -> int:
+    """Take back reminders not sent yet: drafts in tonight's unapproved batch and 9 am ones.
+
+    Used when the customer replies (a promise, STOP, "already paid", a dispute)."""
+    pending = session.exec(
+        select(Reminder).where(Reminder.customer_id == customer_id, Reminder.status == ReminderStatus.SCHEDULED)
+    ).all()
+    drafts = session.exec(
+        select(Reminder)
+        .join(ReminderBatch, ReminderBatch.id == Reminder.batch_id)
+        .where(Reminder.customer_id == customer_id, Reminder.status == ReminderStatus.DRAFT,
+               ReminderBatch.status == BatchStatus.PENDING_APPROVAL)
+    ).all()
+    for r in [*pending, *drafts]:
+        _skip(session, r)
+    return len(pending) + len(drafts)
+
+
 # ---------- Single reminder by tap or voice (R13, R14) ----------
 
 

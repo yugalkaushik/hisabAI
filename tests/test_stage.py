@@ -2,6 +2,8 @@
 
 import asyncio
 import re
+import time
+from datetime import timedelta
 
 from sqlmodel import Session, select
 
@@ -49,7 +51,8 @@ def test_customer_reply_is_stored(client, engine):
     assert r.status_code == 200 and "Monday ko dunga" in r.text and "<html" not in r.text
     with Session(engine) as s:
         msg = s.exec(select(CustomerMessage).where(CustomerMessage.customer_id == sunita)).one()
-        assert msg.direction == Direction.IN and msg.text == "Monday ko dunga" and not msg.handled
+        assert msg.direction == Direction.IN and msg.text == "Monday ko dunga"
+        assert msg.intent is not None and msg.handled  # read in the background (milestone 8)
         assert s.exec(select(AuditEvent).where(AuditEvent.action == "customer_reply")).one()
     assert client.post(f"/api/customer/{sunita}/reply", data={"text": "   "}).status_code == 400
     assert client.post("/api/customer/9999/reply", data={"text": "hi"}).status_code == 404
@@ -61,6 +64,10 @@ def test_demo_controls(client):
 
     on = client.post("/api/demo/fake-time", json={"on": True}).json()
     assert on["fake_time"] is True and "6:30 PM" in on["now_label"] and on["quiet_hours"] is False
+    from app import clock
+    first = clock.now_ist()
+    time.sleep(0.02)
+    assert first < clock.now_ist() < first + timedelta(seconds=5)  # stage fake time runs on, so events keep their order
     off = client.post("/api/demo/fake-time", json={"on": False}).json()
     assert off["fake_time"] is False
 

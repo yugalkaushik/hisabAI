@@ -1,17 +1,17 @@
 """The customer's side: a simulated WhatsApp chat with the shop, and its reply box.
 
-Replies are stored and pushed to the merchant app now. Reading them with AI (promise dates,
-STOP, disputes) is added in milestone 8.
+A reply is saved and shown at once. Reading it (promise date, STOP, "already paid", a dispute)
+runs in the background, then the merchant app gets the note (services/replies.py).
 """
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from sqlmodel import Session, select
 
 from app.db import get_session
 from app.events import publish
 from app.models import Actor, Customer, CustomerMessage, Direction
-from app.services import audit
+from app.services import audit, replies
 from app.services.views import get_merchant
 from app.templating import templates
 
@@ -50,6 +50,7 @@ def chat(request: Request, customer_id: int, session: Session = Depends(get_sess
 def reply(
     request: Request,
     customer_id: int,
+    background: BackgroundTasks,
     text: str = Form(..., max_length=MAX_REPLY_CHARS),
     session: Session = Depends(get_session),
 ):
@@ -64,6 +65,6 @@ def reply(
     audit.log(session, customer.merchant_id, Actor.CUSTOMER, "customer_reply", customer_id=customer.id, text=text)
     session.commit()
     publish("customer.message", customer_id=customer.id)
-    publish("customer.reply", customer_id=customer.id, name=customer.display_name, text=text)
+    background.add_task(replies.process_reply, session.get_bind(), message.id)
     ctx = {"customer": customer, "merchant": get_merchant(session), "messages": _thread(session, customer_id)}
     return templates.TemplateResponse(request, "partials/chat_thread.html", ctx)

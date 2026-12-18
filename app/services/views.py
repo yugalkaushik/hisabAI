@@ -168,6 +168,8 @@ def _chips(
         chips.append(Chip(f"Reminder {days_ago_label(sent.date(), today)}", "sky"))
     if customer.stopped:
         chips.append(Chip("Reminders stopped", "muted"))
+    elif customer.reminders_paused:
+        chips.append(Chip("Reminder paused", "warning"))
     elif not customer.whatsapp_opt_in:
         chips.append(Chip("No WhatsApp", "muted"))
     if needs_review:

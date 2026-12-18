@@ -9,7 +9,8 @@ from sqlmodel import Session
 
 from app.db import get_session
 from app.models import PaymentChannel, ReviewKind, ReviewTask
-from app.services import soundbox
+from app.services import replies, soundbox
+from app.events import publish
 from app.services.matching import SALE, AlreadyAnswered, answer_payment_task, receive_payment
 from app.services.views import get_merchant
 from app.templating import templates
@@ -51,6 +52,8 @@ def answer_review(request: Request, task_id: int, value: str = Form(..., max_len
     task = session.get(ReviewTask, task_id)
     if task is None:
         raise HTTPException(404, "Question not found")
+    if task.kind == ReviewKind.REPLY_DISPUTE:
+        return _answer_reply(request, session, task, value)
     if task.kind != ReviewKind.PAYMENT_MATCH:
         raise HTTPException(400, "This question type is answered elsewhere")
     amount = task.payload.get("amount")
@@ -68,5 +71,20 @@ def answer_review(request: Request, task_id: int, value: str = Form(..., max_len
     response = templates.TemplateResponse(
         request, "partials/review_done.html", {"message": message, "task": task, "amount": amount}
     )
+    response.headers["HX-Trigger"] = json.dumps({"toast": message})
+    return response
+
+
+def _answer_reply(request: Request, session: Session, task: ReviewTask, value: str):
+    """ "Ramesh keh rahe hain unhone de diya. Check karein?" answered with one tap."""
+    try:
+        message = replies.answer_reply_task(session, task, value)
+    except replies.AlreadyAnswered:
+        raise HTTPException(409, "Already answered")
+    except ValueError:
+        raise HTTPException(422, "Not one of the options")
+    session.commit()
+    publish("khata.updated", customer_id=task.payload.get("customer_id"))
+    response = templates.TemplateResponse(request, "partials/review_done.html", {"message": message, "task": task})
     response.headers["HX-Trigger"] = json.dumps({"toast": message})
     return response

@@ -1,8 +1,11 @@
 """App settings, read from .env. Model ids are config values, never constants in code."""
 
+import logging
+from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -44,6 +47,20 @@ class Settings(BaseSettings):
     QUIET_HOURS_START: int = 21
     QUIET_HOURS_END: int = 9
     DATABASE_URL: str = f"sqlite:///{(ROOT_DIR / 'hisabai.db').as_posix()}"
+
+    @field_validator("FAKE_NOW")
+    @classmethod
+    def _fake_now_is_a_time(cls, v: str) -> str:
+        """A FAKE_NOW that is not an ISO date and time is ignored (with a warning), not a crash."""
+        v = v.strip()
+        if not v:
+            return ""
+        try:
+            datetime.fromisoformat(v)
+        except ValueError:
+            logging.getLogger(__name__).warning("FAKE_NOW in .env is not a date and time (e.g. 2026-12-18T18:30); ignoring it")
+            return ""
+        return v
 
     @property
     def ai_live(self) -> bool:

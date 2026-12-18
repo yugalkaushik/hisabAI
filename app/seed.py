@@ -47,6 +47,7 @@ from app.models import (
 )
 from app.services.matching import normalize_payer_name
 from app.services.paylinks import pay_link_url
+from app.services.replies import promise_note
 
 SEED = 42
 KHATA_AGE_DAYS = 50
@@ -334,9 +335,7 @@ def _seed_reminder_history(
     sent_reminder(raju, 1150, days_ago=6)
     promise = today + timedelta(days=4)
     raju.promise_date = promise
-    note = copy.REPLY_NOTES["PROMISE_TO_PAY"].format(
-        name=raju.display_name, weekday=promise.strftime("%A"), date=promise.strftime("%d %b")
-    )
+    note = promise_note(raju.display_name, promise)
     session.add(
         CustomerMessage(
             merchant_id=merchant.id, customer_id=raju.id, direction=Direction.IN,

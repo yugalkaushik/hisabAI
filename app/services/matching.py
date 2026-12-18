@@ -149,7 +149,11 @@ def apply_match(session: Session, payment: Payment, customer: Customer, actor: A
         kind=EntryKind.PAYMENT,
         amount=payment.amount,
         entry_date=payment.paid_at.date(),
-        source=EntrySource.PAY_LINK if payment.channel == PaymentChannel.PAY_LINK else EntrySource.QR,
+        source={
+            PaymentChannel.QR: EntrySource.QR,
+            PaymentChannel.PAY_LINK: EntrySource.PAY_LINK,
+            PaymentChannel.DEMO_LINK: EntrySource.DEMO_LINK,
+        }[payment.channel],
         raw_text=payment.payer_name,
         payment_id=payment.id,
     )
@@ -229,8 +233,8 @@ def receive_payment(
     audit.log(session, merchant_id, Actor.SYSTEM, "payment_received", payment_id=payment.id,
               payer_name=payment.payer_name, amount=amount, channel=channel.value)
 
-    # 1. Pay link: the customer is known.
-    if channel == PaymentChannel.PAY_LINK and pay_link_id is not None:
+    # Link payments already identify the customer.
+    if channel in (PaymentChannel.PAY_LINK, PaymentChannel.DEMO_LINK) and pay_link_id is not None:
         link = session.get(PayLink, pay_link_id)
         customer = session.get(Customer, link.customer_id) if link else None
         if customer is not None:

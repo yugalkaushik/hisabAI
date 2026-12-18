@@ -18,7 +18,13 @@
   </header>
 
   <div class="bg-[#FFF6D6] px-3 py-1.5 text-center text-[11px] font-medium text-[#6B5B1F]">
-    Simulated WhatsApp for the demo · {{ customer.greeting_name or customer.display_name }}'s phone
+    {% if whatsapp_mode == "live" %}
+      Live WhatsApp test · payment link is demo-only
+    {% elif whatsapp_mode == "simulated" %}
+      Simulated WhatsApp for the demo · this is a preview, not a real message
+    {% else %}
+      Customer phone preview · WhatsApp API is not configured
+    {% endif %}
   </div>
 
   <!-- Thread -->

@@ -61,7 +61,7 @@ Key ideas:
 - **The demo stage** (`/`) shows three panels side by side: Soundbox (left), merchant phone (center), customer phone (right). The two phones are iframes of real mobile pages, so `/app` can also be opened on a real phone.
 - **AI never does arithmetic.** Balances, totals, cash gap and loan size are computed in Python from the database. The AI only reads (handwriting, voice, replies) and understands intent. Spoken replies are built from database values.
 - **The presenter drives everything by hand.** Voice comes from the real microphone, photos come from the real camera, and every step starts with a tap or a spoken command. Nothing sends or runs on a timer by itself during the demo. The only audio that plays automatically is the voice reply to the shopkeeper's own voice turn and the Soundbox line when a payment arrives.
-- **Every AI call has a fallback.** If the Sarvam key is missing, the network fails or `DEMO_MODE=true`, the app uses recorded fixture results, so the demo cannot get stuck. Real calls are the default.
+- **Scan fixtures are opt-in.** Scans use Sarvam when a key is set and `DEMO_MODE=false`. If the AI is unavailable, recorded scan results are used only when `SAMPLE_DATA=true`; with sample data off, the scan reports an error instead of showing invented rows.
 
 ---
 
@@ -184,22 +184,23 @@ SARVAM_TTS_SPEAKER=shubh
 SARVAM_LLM_FAST=sarvam-105b-conversations   # voice turns, reasoning off, low latency
 SARVAM_LLM_SMART=sarvam-105b                # optional, for hard extraction cases only
 SARVAM_DOC_LANGUAGE=hi-IN
-SCAN_TIMEOUT_SECONDS=15             # max wait for a photo scan before using the fixture
+SCAN_TIMEOUT_SECONDS=60             # max wait for Document AI before failure or sample fixture
 
-# WhatsApp Cloud API (optional; if empty, the simulated customer phone is used)
+# WhatsApp Cloud API. Live delivery requires all three values and a public HTTPS BASE_URL.
 WHATSAPP_TOKEN=
 WHATSAPP_PHONE_NUMBER_ID=
 WHATSAPP_VERIFY_TOKEN=hisabai-verify
 WHATSAPP_API_VERSION=v23.0
-WHATSAPP_TEMPLATE_NAME=            # approved utility template name, if any
+WHATSAPP_TEMPLATE_NAME=            # approved utility template with four body variables
 WHATSAPP_TEMPLATE_LANG=hi
 
 # App
 BASE_URL=http://localhost:8000     # public URL (cloudflared or ngrok) if a real phone must open pay links
 DEMO_MODE=false                    # true = never call external APIs, use fixtures
+SAMPLE_DATA=false                  # true = allow seeded demo data and fixture scan results
 AUTO_BATCH=false                   # true = also prepare the reminder batch at 19:00 IST by itself
 FAKE_NOW=                          # optional ISO time, e.g. 2026-12-19T18:30:00+05:30, so rehearsals at night are not blocked by quiet hours
-DEMO_CUSTOMER_PHONE=               # optional real phone (91XXXXXXXXXX) that receives Ramesh doodh wala's WhatsApp in the demo
+DEMO_CUSTOMER_PHONE=               # test recipient only (91XXXXXXXXXX); live demo delivery is restricted to this number
 TIMEZONE=Asia/Kolkata
 QUIET_HOURS_START=21
 QUIET_HOURS_END=9
@@ -215,11 +216,11 @@ All money is stored as **integer rupees** (`int`). All timestamps are timezone-a
 |---|---|---|
 | `Merchant` | shop_name, owner_name, phone, city, language (`hi-IN`/`ta-IN`/`en-IN`), upi_vpa, auto_thank_you (bool) | One row in the prototype |
 | `Customer` | merchant_id, display_name (as written in khata, e.g. "Ramesh doodh wala"), name_latin (real name in Latin script, e.g. "Ramesh Kumar"), name_native (display name in Devanagari or Tamil script, used for speech), greeting_name (polite name used in messages, e.g. "Ramesh ji"), aliases (JSON list), upi_names (JSON list, normalized), phone, language, whatsapp_opt_in (bool), opt_in_at, reminders_paused (bool), paused_reason, promise_date (date, nullable), stopped (bool) | `upi_names` grows when the shopkeeper confirms a match |
-| `LedgerEntry` | merchant_id, customer_id, kind (`UDHAAR` money given on credit, `PAYMENT` money received, `ADJUST`), amount, entry_date, source (`PHOTO`,`VOICE`,`MANUAL`,`QR`,`PAY_LINK`), status (`CONFIRMED`,`NEEDS_REVIEW`), confidence (float), raw_text, scan_id (nullable), payment_id (nullable) | Balance = sum(UDHAAR) - sum(PAYMENT) + sum(ADJUST), confirmed rows only |
+| `LedgerEntry` | merchant_id, customer_id, kind (`UDHAAR` money given on credit, `PAYMENT` money received, `ADJUST`), amount, entry_date, source (`PHOTO`,`VOICE`,`MANUAL`,`QR`,`PAY_LINK`,`DEMO_LINK`), status (`CONFIRMED`,`NEEDS_REVIEW`), confidence (float), raw_text, scan_id (nullable), payment_id (nullable) | Balance = sum(UDHAAR) - sum(PAYMENT) + sum(ADJUST), confirmed rows only |
 | `Scan` | merchant_id, kind (`KHATA`,`BILL`), image_path, image_sha256, status (`PENDING`,`PROCESSING`,`READY`,`FAILED`,`CONFIRMED`), doc_job_id, ocr_text, extracted_json, error | Cache results by image_sha256 |
 | `Supplier` | merchant_id, name, gstin (nullable), phone (nullable) | |
 | `Payable` | merchant_id, supplier_id, bill_number, bill_date, amount, due_date, due_date_assumed (bool), status (`OPEN`,`PAID`), scan_id | Due date defaults to bill_date + 15 days if missing, marked assumed |
-| `Payment` | merchant_id, channel (`QR`,`PAY_LINK`), payer_name, payer_vpa, amount, paid_at, matched_customer_id (nullable), match_score (float), status (`MATCHED`,`NEEDS_REVIEW`,`UNMATCHED`), pay_link_id (nullable) | `UNMATCHED` means a normal sale, not udhaar |
+| `Payment` | merchant_id, channel (`QR`,`PAY_LINK`,`DEMO_LINK`), payer_name, payer_vpa, amount, paid_at, matched_customer_id (nullable), match_score (float), status (`MATCHED`,`NEEDS_REVIEW`,`UNMATCHED`), pay_link_id (nullable) | `UNMATCHED` means a normal sale, not udhaar |
 | `PayLink` | merchant_id, customer_id, token (random 22 chars), amount, status (`OPEN`,`PAID`,`EXPIRED`), reminder_id | Opened at `/pay/{token}` |
 | `ReminderBatch` | merchant_id, prepared_at, status (`PENDING_APPROVAL`,`APPROVED`,`SKIPPED`), total_amount, count | |
 | `Reminder` | merchant_id, customer_id, batch_id (nullable), amount, language, message_text, channel (`WHATSAPP`,`SIMULATED`), status (`DRAFT`,`APPROVED`,`SCHEDULED`,`SENT`,`DELIVERED`,`READ`,`FAILED`,`SKIPPED`), scheduled_for, sent_at, wa_message_id, pay_link_id, requested_by (`BATCH`,`VOICE`,`TAP`) | |
@@ -268,7 +269,7 @@ sequenceDiagram
   API-->>M: scan_id (status PROCESSING)
   API->>V: background task
   V->>S: doc_ai.parse(file, language, output_format="md", content_type="handwritten")
-  loop until done (poll every 1.5 s, timeout SCAN_TIMEOUT_SECONDS = 15 s)
+  loop until done (poll every 1.5 s, timeout SCAN_TIMEOUT_SECONDS = 60 s)
     V->>S: doc_ai.get_status(job_id)
   end
   V->>S: doc_ai.get_results(job_id)
@@ -282,7 +283,7 @@ sequenceDiagram
 Rules:
 
 - Keep the stage wait short: structure the OCR text with the FAST model (reasoning off). Also try `client.doc_ai.extract` with the rows schema in one step, and keep it if it is faster and as accurate.
-- If the scan has not finished within `SCAN_TIMEOUT_SECONDS` (15 s), use the fixture for the sample page and show the "Fixtures" badge. So the presenter should photograph the sample page from `docs/context.md` section 5.1.
+- If the scan has not finished within `SCAN_TIMEOUT_SECONDS` (60 s), use a fixture only when `SAMPLE_DATA=true`; with sample data off, report the scan failure instead.
 - If the same image hash was scanned before, reuse the stored result (instant re-demo).
 - A row goes to review (highlighted yellow, plus a `ReviewTask`) if any of these is true: confidence < 0.8, amount > ₹10,000, no amount found, or the name matches two existing customers.
 - Name matching to existing customers: rapidfuzz `token_set_ratio` on `name_latin` and `aliases`, threshold 85. Between 60 and 85, ask the shopkeeper (`NAME_PICK`). Below 60, propose a new customer.
@@ -339,7 +340,7 @@ Inputs: `payer_name`, `payer_vpa`, `amount`, `channel`, optional `pay_link_id`.
 
 The rule is "ask once, then remember". A UPI name is matched automatically only if it came through a pay link or the shopkeeper has confirmed that exact name before. Fuzzy scoring is used only to pick the best options for the question.
 
-1. If `channel=PAY_LINK`, the customer is known from the link. Auto-match.
+1. If `channel=PAY_LINK` or `DEMO_LINK`, the customer is known from the link. Auto-match.
 2. Normalize the payer name: lowercase, collapse spaces, remove honorifics (ji, bhai, bhaiya, sir, shri, smt).
 3. If the normalized name is in exactly one customer's `upi_names`, auto-match. (`upi_names` are stored normalized.)
 4. Else, score candidates (customers with balance > 0):
@@ -367,7 +368,7 @@ The rule is "ask once, then remember". A UPI name is matched automatically only 
 
 **Single reminder by voice or tap:** skips the 7-day rule but warns: "2 din pehle reminder gaya tha. Phir bhi bhejun?" Opt-in is still required. If it is quiet hours (21:00 to 09:00), offer to schedule for 09:00.
 
-**Sending:** if WhatsApp is configured, send through the Cloud API (section 9). If not, write a `CustomerMessage` (OUT) and push it to the simulated customer phone over SSE. Message text comes from the templates in `docs/context.md`, in the customer's language, with the shop name, amount, pay link and the STOP line. An optional LLM polish step must keep amount, link, shop name and STOP line unchanged (validate, else use the plain template).
+**Sending:** this prototype has no real payment-provider integration. Simulated pay links are opt-in (`SIMULATED_PAYMENTS=true`) and are clearly labeled; a click updates the local ledger but moves no real money. Live Cloud API delivery is therefore restricted to the configured test recipient (`DEMO_CUSTOMER_PHONE`) and requires the token, phone-number ID, approved template name, and public HTTPS `BASE_URL`. Other recipients remain in the local preview. Failed API calls remain `FAILED` and are not reported as sent.
 
 ### 7.6 Customer replies
 
@@ -388,7 +389,7 @@ Inputs from DB, all in rupees:
 - `monthly_sales` = average of the last 3 full months of `QrSale`.
 - `udhaar_outstanding` = sum of positive customer balances.
 - `repaid_30d` = sum of `PAYMENT` entries in the last 30 days.
-- `repaid_via_paytm_30d` = the part of `repaid_30d` with source `QR` or `PAY_LINK`.
+- `repaid_via_paytm_30d` = the part of `repaid_30d` with source `QR` or `PAY_LINK`. Demo-link payments are excluded.
 - `recovery_rate` = `repaid_30d / (repaid_30d + udhaar_outstanding)`.
 - `payables_due_30d` = sum of open payables due in the next 30 days.
 - `expected_collections_30d` = `udhaar_outstanding * recovery_rate`.
@@ -495,13 +496,12 @@ Fields: `intent` (`PROMISE_TO_PAY`, `ALREADY_PAID`, `DISPUTE`, `STOP`, `OTHER`),
 
 ## 9. WhatsApp
 
-**Real mode** (if `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` are set):
+  **Real mode** (requires `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE_NAME`, and a public HTTPS `BASE_URL`):
 
 - Send: `POST https://graph.facebook.com/{WHATSAPP_API_VERSION}/{WHATSAPP_PHONE_NUMBER_ID}/messages` with `Authorization: Bearer {WHATSAPP_TOKEN}`.
-  - Free text (works only within 24 hours after the customer last messaged the business number): `{"messaging_product": "whatsapp", "to": "91XXXXXXXXXX", "type": "text", "text": {"body": "...", "preview_url": true}}`.
-  - Template (outside the 24-hour window): `{"messaging_product": "whatsapp", "to": "...", "type": "template", "template": {"name": WHATSAPP_TEMPLATE_NAME, "language": {"code": WHATSAPP_TEMPLATE_LANG}, "components": [{"type": "body", "parameters": [{"type": "text", "text": "Ramesh ji"}, {"type": "text", "text": "Sharma Kirana"}, {"type": "text", "text": "1,200"}, {"type": "text", "text": "<pay link>"}]}]}}`.
+  - Reminders always use the approved utility template, including outside the 24-hour customer-service window. Its four body variables must match this order: greeting, shop name, amount, payment URL; include the STOP opt-out line in the approved template.
 - Webhook: `GET /webhooks/whatsapp` echoes `hub.challenge` when `hub.verify_token` matches. `POST /webhooks/whatsapp` reads `entry[].changes[].value.messages[]` (incoming replies, `from`, `text.body`) and `statuses[]` (sent, delivered, read).
-- A public URL is needed for the webhook and for pay links on a real phone. Use `cloudflared tunnel --url http://localhost:8000` or ngrok, and set `BASE_URL`.
+  - A public HTTPS URL is needed for pay links on a real phone. Use a deployed HTTPS URL or a secure tunnel and set `BASE_URL`.
 - Demo setup: the Meta developer test number can message a few verified phones. Before the demo, the teammate's phone sends "hi" to the test number so free text works for 24 hours.
 
 **Simulated mode** (default): messages appear in the customer phone panel. The panel has a reply box, so judges can type "Monday ko dunga" and watch the merchant app react.
@@ -574,7 +574,7 @@ Implementation: `events.py` keeps a list of `asyncio.Queue`s. `publish(type, dat
 ## 12. Demo mode and resilience
 
 - Normal mode (default): real microphone, real camera, real Sarvam calls. Nothing is scripted.
-- `DEMO_MODE=true`, a missing key or a failed call: `sarvam_client` returns fixtures from `fixtures/demo_ai_results.json`, keyed by image hash or by normalized transcript text. For photos, if the hash is unknown, return the fixture for the sample khata page or bill.
+- Scan fixtures are returned only when `SAMPLE_DATA=true` and live AI is disabled or fails. With `SAMPLE_DATA=false`, a missing key or failed scan is shown as an error instead of being replaced with sample rows.
 - Backup for voice only: a small "Type instead" link under the mic opens a text box. Hidden "backup phrases" chips (behind a long-press on the mic sheet title) can send a ready phrase as text if the mic fails on stage. They are never shown by default. If TTS fails, use the browser `speechSynthesis` with a `hi-IN` voice.
 - Any AI timeout shows a friendly toast and the manual path (type the amount, pick from a list). The demo must never get stuck.
 - `POST /api/demo/reset` restores the starting state in under a second, so the demo can be repeated.
@@ -606,7 +606,7 @@ Implementation: `events.py` keeps a list of `asyncio.Queue`s. `publish(type, dat
 ## 15. Known limits
 
 - Handwriting accuracy depends on the photo. Always keep the confirm step.
-- Document AI is asynchronous and can take several seconds. Show progress, cache by image hash, and on stage wait at most 15 s before using the fixture.
+- Document AI is asynchronous and can take several seconds. Show progress, cache by image hash, and wait up to `SCAN_TIMEOUT_SECONDS` (60 s). Use fixtures only when sample data is enabled.
 - The sync speech API takes at most 30 seconds of audio.
 - WhatsApp free text needs an open 24-hour window, otherwise an approved template is required.
 - Sarvam's docs do not state where API data is processed. For production, payment data must stay in India (RBI), so this needs confirmation or self-hosting of the open-weight models.

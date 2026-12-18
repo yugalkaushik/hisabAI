@@ -11,15 +11,17 @@ from sqlmodel import Session, select
 
 from app import clock
 from app.clock import IST
+from app.config import settings
 from app.models import (
     BatchStatus, CustomerMessage, Direction, EntryKind, EntrySource, LedgerEntry, PayLink, PayLinkStatus,
-    Payment, PaymentStatus, Reminder, ReminderBatch, ReminderStatus,
+    Payment, PaymentStatus, Reminder, ReminderBatch, ReminderChannel, ReminderStatus,
 )
 from app.services.khata import customer_status
 from app.services.reminders import (
     BatchClosed, approve_batch, batch_view, next_send_time, open_batch, prepare_batch, request_reminder,
     select_batch_candidates, send_due_scheduled, skip_batch,
 )
+from app.services.whatsapp import WhatsAppDeliveryError
 from tests.test_matching import cust, mid
 
 TONIGHT = {"Ramesh doodh wala": 1200, "Ramesh Sharma (2nd floor)": 650, "Sunita aunty": 980,
@@ -101,7 +103,7 @@ def test_approve_with_one_removed(session):
     ramesh = cust(session, "Ramesh doodh wala")
     result = approve_batch(session, batch, [ramesh.id])
     assert len(result.sent) == 5 and result.total == 4850 - 1200
-    assert result.message == "5 reminder bhej diye."
+    assert result.message == "5 reminder app chat mein dikhaye. WhatsApp par nahi bheje."
     assert batch.status == BatchStatus.APPROVED and batch.count == 5
 
     skipped = session.exec(select(Reminder).where(Reminder.customer_id == ramesh.id, Reminder.batch_id == batch.id)).one()
@@ -153,7 +155,8 @@ def test_batch_at_night_is_scheduled_for_9_am(session):
     assert select_batch_candidates(session, mid(session)) == []
     assert prepare_batch(session, mid(session)) is None
     again = request_reminder(session, mid(session), cust(session, "Sunita aunty").id, force=True, schedule=True)
-    assert again.status == "already_scheduled" and again.message == "Sunita aunty ka reminder kal subah 9 baje jayega."
+    assert again.status == "already_scheduled" and again.message == \
+        "Sunita aunty ka reminder kal subah 9 baje ke liye schedule hai. Abhi nahi bheja."
 
     clock.set_fake_now(at(8, 59, days=1))
     assert send_due_scheduled(session) == 0  # still quiet hours
@@ -167,10 +170,78 @@ def test_batch_at_night_is_scheduled_for_9_am(session):
 def test_single_reminder_sends_with_link(session):
     ramesh = cust(session, "Ramesh doodh wala")
     outcome = request_reminder(session, mid(session), ramesh.id)
-    assert outcome.status == "sent" and outcome.message == "Reminder bhej diya."
+    assert outcome.status == "sent" and outcome.message == "Reminder app chat mein dikhaya. WhatsApp par nahi bheja."
     [msg] = out_messages(session, ramesh)
     assert "₹1,200" in msg.text and "/pay/" in msg.text
     assert outcome.reminder.sent_at is not None
+
+
+def test_live_single_reminder_uses_whatsapp_and_records_message_id(session, monkeypatch):
+    import app.services.reminders as reminders
+
+    monkeypatch.setattr(settings, "DEMO_MODE", False)
+    monkeypatch.setattr(settings, "SAMPLE_DATA", False)
+    monkeypatch.setattr(settings, "WHATSAPP_TOKEN", "test-token")
+    monkeypatch.setattr(settings, "WHATSAPP_PHONE_NUMBER_ID", "123456")
+    monkeypatch.setattr(settings, "WHATSAPP_TEMPLATE_NAME", "payment_reminder")
+    monkeypatch.setattr(settings, "BASE_URL", "https://shop.example")
+    monkeypatch.setattr(settings, "SIMULATED_PAYMENTS", True)
+    captured = {}
+
+    def fake_send(**kwargs):
+        captured.update(kwargs)
+        return "wamid.test-message"
+
+    monkeypatch.setattr(reminders, "send_whatsapp_reminder", fake_send)
+    customer = cust(session, "Ramesh doodh wala")
+    monkeypatch.setattr(settings, "DEMO_CUSTOMER_PHONE", customer.phone)
+    outcome = request_reminder(session, mid(session), customer.id)
+
+    assert outcome.status == "sent" and outcome.reminder.channel == ReminderChannel.WHATSAPP
+    assert outcome.message == "Reminder WhatsApp par bhej diya."
+    assert captured["phone"] == customer.phone
+    assert captured["amount"] == "1,200" and captured["payment_url"].startswith("https://shop.example/pay/")
+    [message] = out_messages(session, customer)
+    assert message.wa_message_id == "wamid.test-message"
+
+
+def test_live_whatsapp_failure_is_not_reported_as_sent(session, monkeypatch):
+    import app.services.reminders as reminders
+
+    monkeypatch.setattr(settings, "DEMO_MODE", False)
+    monkeypatch.setattr(settings, "SAMPLE_DATA", False)
+    monkeypatch.setattr(settings, "WHATSAPP_TOKEN", "test-token")
+    monkeypatch.setattr(settings, "WHATSAPP_PHONE_NUMBER_ID", "123456")
+    monkeypatch.setattr(settings, "WHATSAPP_TEMPLATE_NAME", "payment_reminder")
+    monkeypatch.setattr(settings, "BASE_URL", "https://shop.example")
+    monkeypatch.setattr(settings, "SIMULATED_PAYMENTS", True)
+
+    def fail_send(**kwargs):
+        raise WhatsAppDeliveryError("WhatsApp rejected the reminder (HTTP 400).")
+
+    monkeypatch.setattr(reminders, "send_whatsapp_reminder", fail_send)
+    customer = cust(session, "Ramesh doodh wala")
+    monkeypatch.setattr(settings, "DEMO_CUSTOMER_PHONE", customer.phone)
+    outcome = request_reminder(session, mid(session), customer.id)
+
+    assert outcome.status == "delivery_failed"
+    assert outcome.reminder.status == ReminderStatus.FAILED
+    assert "nahi gaya" in outcome.message
+    assert out_messages(session, customer) == []
+
+
+def test_live_only_without_whatsapp_setup_does_not_simulate(session, monkeypatch):
+    monkeypatch.setattr(settings, "DEMO_MODE", False)
+    monkeypatch.setattr(settings, "SAMPLE_DATA", False)
+    monkeypatch.setattr(settings, "WHATSAPP_TOKEN", "")
+    monkeypatch.setattr(settings, "WHATSAPP_PHONE_NUMBER_ID", "")
+    monkeypatch.setattr(settings, "WHATSAPP_TEMPLATE_NAME", "")
+    customer = cust(session, "Ramesh doodh wala")
+
+    outcome = request_reminder(session, mid(session), customer.id)
+
+    assert outcome.status == "delivery_unavailable" and outcome.reminder is None
+    assert out_messages(session, customer) == []
 
 
 def test_single_reminder_warns_about_7_day_rule(session):
@@ -243,7 +314,7 @@ def test_pay_page_part_then_rest(client, engine):
         payment = s.exec(select(Payment).order_by(Payment.id.desc())).first()
         assert payment.status == PaymentStatus.MATCHED and payment.payer_name == "RAMESH KUMAR"
         entry = s.exec(select(LedgerEntry).where(LedgerEntry.payment_id == payment.id)).one()
-        assert entry.source == EntrySource.PAY_LINK
+        assert entry.source == EntrySource.DEMO_LINK
         thanks = s.exec(select(CustomerMessage).where(CustomerMessage.customer_id == customer_id)
                         .order_by(CustomerMessage.id.desc())).first()
         assert thanks.text == "धन्यवाद Ramesh ji! ₹1,000 मिल गए। - Sharma Kirana Store"
@@ -256,6 +327,23 @@ def test_pay_page_part_then_rest(client, engine):
     assert "Nothing to pay" in client.get(f"/pay/{token}").text
     assert ">Paid<" in client.get("/app/reminders").text
     assert client.post(f"/pay/{token}", data={"amount": 1}).status_code == 409
+
+
+def test_simulated_pay_link_updates_ledger_without_sample_data(client, engine, monkeypatch):
+    monkeypatch.setattr(settings, "DEMO_MODE", False)
+    monkeypatch.setattr(settings, "SAMPLE_DATA", False)
+    monkeypatch.setattr(settings, "SIMULATED_PAYMENTS", True)
+
+    token, customer_id = _token_for(client, engine, "Ramesh doodh wala")
+    page = client.get(f"/pay/{token}")
+    assert page.status_code == 200 and "Demo payment. No real money moves." in page.text
+
+    result = client.post(f"/pay/{token}", data={"amount": 1200})
+    assert result.status_code == 200 and "₹1,200" in result.text
+    with Session(engine) as session:
+        assert customer_status(session, customer_id).balance == 0
+        payment = session.exec(select(Payment).order_by(Payment.id.desc())).first()
+        assert payment.status == PaymentStatus.MATCHED
 
 
 def test_pay_page_unknown_and_expired(client, engine):
@@ -289,12 +377,12 @@ def test_batch_over_http(client, engine):
         ramesh_id = cust(s, "Ramesh doodh wala").id
     done = client.post(f"/api/reminders/batch/{body['batch_id']}/approve",
                        data={"exclude_customer_ids": [str(ramesh_id)]}, headers={"HX-Request": "true"})
-    assert done.status_code == 200 and "5 reminder bhej diye." in done.text
-    assert "5 reminder bhej diye." in done.headers["HX-Trigger"]
+    assert done.status_code == 200
+    assert "5 reminder app chat mein dikhaye." in done.headers["HX-Trigger"]
     assert client.post(f"/api/reminders/batch/{body['batch_id']}/approve", json={}).status_code == 409
 
     page = client.get("/app/reminders").text
-    assert "5 reminder bhej diye." in page and "Sunita aunty" in page and "Batch" in page
+    assert "5 reminder app chat mein dikhaye." in page and "Sunita aunty" in page and "History" in page
     assert "4 din mein de dunga" in page  # Raju's reply with its note
 
 
@@ -315,7 +403,7 @@ def test_send_reminder_box_flow(client, engine):
     assert "3 din pehle reminder gaya tha. Phir bhi bhejun?" in ask.text and "Haan, bhejo" in ask.text
     assert re.search(r'"force": true', ask.text)
     sent = client.post("/api/reminders/send", data={"customer_id": gupta_id, "force": "true"}, headers=hx)
-    assert "Reminder bhej diya." in sent.text and "toast" in sent.headers["HX-Trigger"]
+    assert "Reminder app chat mein dikhaya." in sent.text and "toast" in sent.headers["HX-Trigger"]
     assert "Last reminder aaj" in client.get(f"/app/khata/{gupta_id}").text
 
 

@@ -6,10 +6,11 @@
 - Quiet hours 21:00 to 09:00 IST: nothing is sent, reminders are scheduled for 09:00 (R14).
 - Every message has the shop name, amount, a pay link and the STOP line (R15).
 
-In the prototype a "sent" reminder is a message in the simulated customer phone. Real WhatsApp
-sending is added in milestone 10.
+Demo mode writes messages to the simulated customer phone. Live mode sends approved templates
+through the WhatsApp Cloud API.
 """
 
+import logging
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 
@@ -37,12 +38,32 @@ from app.money import group_inr
 from app.services import audit
 from app.services.khata import all_statuses, customer_status
 from app.services.paylinks import create_pay_link, expire, pay_link_url
+from app.services.whatsapp import (
+    WhatsAppDeliveryError,
+    is_demo_recipient,
+    send_reminder as send_whatsapp_reminder,
+)
 
 MAX_BATCH = 20
 MIN_DAYS_BETWEEN_REMINDERS = 7
 MIN_AGE_DAYS = 3
 
 NOT_SENT_YET = (ReminderStatus.DRAFT, ReminderStatus.APPROVED, ReminderStatus.SCHEDULED)
+log = logging.getLogger(__name__)
+
+
+def _delivery_available() -> bool:
+    return settings.simulated_payments_enabled
+
+
+def _channel_for(customer: Customer) -> ReminderChannel:
+    if settings.DEMO_MODE or settings.SAMPLE_DATA:
+        return ReminderChannel.SIMULATED
+    if settings.whatsapp_test_send_ready and is_demo_recipient(customer.phone):
+        return ReminderChannel.WHATSAPP
+    if settings.SIMULATED_PAYMENTS:
+        return ReminderChannel.SIMULATED
+    return ReminderChannel.WHATSAPP
 
 
 # ---------- Selection (R10, R11, R14) ----------
@@ -151,7 +172,8 @@ def draft_reminder(
     reminder = Reminder(
         merchant_id=merchant.id, customer_id=customer.id, batch_id=batch_id, amount=amount,
         language=customer.language, message_text=_message(merchant, customer, amount, link),
-        channel=ReminderChannel.SIMULATED, status=ReminderStatus.DRAFT, pay_link_id=link.id,
+        channel=_channel_for(customer),
+        status=ReminderStatus.DRAFT, pay_link_id=link.id,
         requested_by=requested_by,
     )
     session.add(reminder)
@@ -180,20 +202,58 @@ def _skip(session: Session, reminder: Reminder) -> None:
         expire(session, session.get(PayLink, reminder.pay_link_id))
 
 
-def _deliver(session: Session, reminder: Reminder) -> None:
-    """Send now. Simulated WhatsApp: the message appears in the customer phone panel."""
+def _fail_delivery(session: Session, reminder: Reminder, reason: str) -> bool:
+    reminder.status = ReminderStatus.FAILED
+    reminder.scheduled_for = None
+    session.add(reminder)
+    audit.log(session, reminder.merchant_id, Actor.SYSTEM, "reminder_failed", reminder_id=reminder.id,
+              customer_id=reminder.customer_id, channel=reminder.channel.value, reason=reason)
+    log.error("Reminder %s delivery failed: %s", reminder.id, reason)
+    publish("reminder.failed", customer_id=reminder.customer_id, reminder_id=reminder.id)
+    return False
+
+
+def _deliver(session: Session, reminder: Reminder) -> bool:
+    """Deliver through WhatsApp in live mode, or to the simulated phone in demo mode."""
     now = now_ist()
+    customer = session.get(Customer, reminder.customer_id)
+    if customer is None:
+        return _fail_delivery(session, reminder, "Customer no longer exists.")
+    if reminder.channel == ReminderChannel.WHATSAPP:
+        if not settings.whatsapp_test_send_ready or not is_demo_recipient(customer.phone):
+            return _fail_delivery(session, reminder, "Live WhatsApp demo delivery is not fully configured.")
+        merchant = session.get(Merchant, reminder.merchant_id)
+        link = session.get(PayLink, reminder.pay_link_id)
+        if merchant is None or link is None:
+            return _fail_delivery(session, reminder, "Reminder merchant or payment link is missing.")
+        try:
+            message_id = send_whatsapp_reminder(
+                phone=customer.phone,
+                greeting=customer.greeting_name or customer.display_name,
+                shop_name=merchant.shop_name,
+                amount=group_inr(reminder.amount),
+                payment_url=pay_link_url(link.token),
+            )
+        except WhatsAppDeliveryError as exc:
+            return _fail_delivery(session, reminder, str(exc))
+        reminder.wa_message_id = message_id
+    elif settings.simulated_payments_enabled:
+        reminder.wa_message_id = None
+    else:
+        return _fail_delivery(session, reminder, "Simulated delivery is disabled outside demo mode.")
+
     reminder.status = ReminderStatus.SENT
     reminder.sent_at = now
     reminder.scheduled_for = None
     session.add(reminder)
     session.add(CustomerMessage(
         merchant_id=reminder.merchant_id, customer_id=reminder.customer_id, direction=Direction.OUT,
-        text=reminder.message_text, handled=True, created_at=now,
+        text=reminder.message_text, wa_message_id=reminder.wa_message_id, handled=True, created_at=now,
     ))
     audit.log(session, reminder.merchant_id, Actor.SYSTEM, "reminder_sent", reminder_id=reminder.id,
               customer_id=reminder.customer_id, amount=reminder.amount, channel=reminder.channel.value,
               requested_by=reminder.requested_by.value)
+    return True
 
 
 def _schedule(session: Session, reminder: Reminder, now: datetime) -> None:
@@ -306,6 +366,8 @@ def request_reminder(
         return outcome("no_optin", copy.display("remind_no_optin", name=name))
     if customer.reminders_paused:
         return outcome("paused", copy.display("remind_paused", name=name))
+    if not _delivery_available():
+        return outcome("delivery_unavailable", copy.display("remind_delivery_unavailable"))
     if customer.id in scheduled_customer_ids(session, merchant_id):
         return outcome("already_scheduled", copy.display("remind_already_scheduled", name=name))
 
@@ -335,11 +397,14 @@ def request_reminder(
         publish("khata.updated", customer_id=customer.id)
         return outcome("scheduled", copy.display("remind_scheduled", name=name), reminder=reminder)
 
-    _deliver(session, reminder)
+    if not _deliver(session, reminder):
+        session.commit()
+        return outcome("delivery_failed", copy.display("remind_delivery_failed", name=name), reminder=reminder)
     session.commit()
     publish("reminder.sent", customer_id=customer.id, reminder_id=reminder.id)
     publish("khata.updated", customer_id=customer.id)
-    return outcome("sent", copy.display("remind_done"), reminder=reminder)
+    message_key = "remind_done" if reminder.channel == ReminderChannel.SIMULATED else "remind_sent"
+    return outcome("sent", copy.display(message_key), reminder=reminder)
 
 
 # ---------- Evening batch (R11, R12) ----------
@@ -450,6 +515,7 @@ class BatchResult:
     sent: list[Reminder] = field(default_factory=list)
     scheduled: list[Reminder] = field(default_factory=list)
     skipped: list[Reminder] = field(default_factory=list)
+    failed: list[Reminder] = field(default_factory=list)
 
     @property
     def count(self) -> int:
@@ -461,10 +527,18 @@ class BatchResult:
 
     @property
     def message(self) -> str:
+        if self.failed:
+            if not self.sent and not self.scheduled:
+                return copy.display("batch_delivery_failed")
+            simulated = any(r.channel == ReminderChannel.SIMULATED for r in self.sent)
+            key = "batch_partial_simulated" if simulated else "batch_partial"
+            return copy.display(key, sent=len(self.sent), scheduled=len(self.scheduled), failed=len(self.failed))
         if self.scheduled:
             return copy.display("batch_scheduled", count=len(self.scheduled))
         if not self.sent:
             return copy.display("batch_skipped")
+        if all(r.channel == ReminderChannel.SIMULATED for r in self.sent):
+            return copy.display("batch_done_simulated", count=len(self.sent))
         return copy.display("batch_done", count=len(self.sent))
 
 
@@ -494,11 +568,17 @@ def approve_batch(
             continue
         _refresh_amount(session, merchant, customer, r)
         if night:
-            _schedule(session, r, now)
-            result.scheduled.append(r)
+            if _delivery_available():
+                _schedule(session, r, now)
+                result.scheduled.append(r)
+            else:
+                _fail_delivery(session, r, "WhatsApp API is not fully configured.")
+                result.failed.append(r)
         else:
-            _deliver(session, r)
-            result.sent.append(r)
+            if _deliver(session, r):
+                result.sent.append(r)
+            else:
+                result.failed.append(r)
 
     batch.status = BatchStatus.APPROVED if result.count else BatchStatus.SKIPPED
     batch.count = result.count
@@ -546,8 +626,8 @@ def send_due_scheduled(session: Session, now: datetime | None = None) -> int:
             _skip(session, r)
             continue
         _refresh_amount(session, session.get(Merchant, r.merchant_id), customer, r)
-        _deliver(session, r)
-        sent.append(r)
+        if _deliver(session, r):
+            sent.append(r)
     if due:
         session.commit()
     for r in sent:

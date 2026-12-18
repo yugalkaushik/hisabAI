@@ -72,8 +72,8 @@ app.include_router(loan.router)
 def health() -> dict:
     return {
         "status": "ok",
-        "ai_mode": "live" if settings.ai_live else "fixtures",
-        "whatsapp": "live" if settings.whatsapp_live else "simulated",
+        "ai_mode": settings.ai_mode,
+        "whatsapp": settings.whatsapp_mode,
         "now": now_ist().isoformat(),
         "fake_time": fake_now_active(),
     }

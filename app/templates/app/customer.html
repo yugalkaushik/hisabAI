@@ -66,8 +66,10 @@
   <!-- Timeline -->
   <section>
     <h2 class="px-1 pb-2 pt-1 text-[15px] font-semibold text-ink-900">Khata entries</h2>
-    {% set icons = {"PHOTO": "camera", "VOICE": "mic", "QR": "qr-code", "PAY_LINK": "link", "MANUAL": "banknote"} %}
-    {% set how = {"PHOTO": "Photo", "VOICE": "Voice", "QR": "Paytm QR", "PAY_LINK": "Pay link", "MANUAL": "Cash"} %}
+    {% set icons = {"PHOTO": "camera", "VOICE": "mic", "QR": "qr-code", "PAY_LINK": "link",
+                    "DEMO_LINK": "link", "MANUAL": "banknote"} %}
+    {% set how = {"PHOTO": "Photo", "VOICE": "Voice", "QR": "Paytm QR", "PAY_LINK": "Pay link",
+                  "DEMO_LINK": "Demo pay link", "MANUAL": "Cash"} %}
     <ul class="card divide-y divide-line">
       {% for item in c.timeline %}
         {% set e = item.entry %}

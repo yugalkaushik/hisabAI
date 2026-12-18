@@ -19,6 +19,7 @@ from sqlmodel import Session, select
 
 from app import copy
 from app.clock import now_ist
+from app.config import settings
 from app.events import publish
 from app.models import (
     Actor,
@@ -33,6 +34,7 @@ from app.models import (
     PendingKind,
     PendingStatus,
     ReminderBatch,
+    ReminderChannel,
     RequestedBy,
     Supplier,
 )
@@ -50,6 +52,7 @@ from app.services.reminders import (
     prepare_batch,
     request_reminder,
 )
+from app.services.whatsapp import is_demo_recipient
 
 log = logging.getLogger("hisabai.voice")
 
@@ -273,7 +276,7 @@ def _customer_for(session: Session, merchant_id: int, st: ConvState, intent: Int
 _TITLES = {
     PendingKind.ADD_UDHAAR: "Udhaar likhna hai",
     PendingKind.RECORD_PAYMENT: "Jama karna hai",
-    PendingKind.SEND_REMINDER: "WhatsApp reminder",
+    PendingKind.SEND_REMINDER: "Reminder request",
     PendingKind.APPROVE_BATCH: "Tonight's reminders",
 }
 
@@ -350,8 +353,9 @@ def _entry_readback(session: Session, merchant_id: int, st: ConvState, intent: I
 
 
 _REMINDER_KEYS = {
-    "sent": "remind_done", "scheduled": "remind_scheduled", "nothing_due": "balance_zero",
+    "sent": "remind_sent", "scheduled": "remind_scheduled", "nothing_due": "balance_zero",
     "stopped": "remind_stopped", "no_optin": "remind_no_optin", "paused": "remind_paused",
+    "delivery_unavailable": "remind_delivery_unavailable", "delivery_failed": "remind_delivery_failed",
     "already_scheduled": "remind_already_scheduled", "confirm_night": "remind_night",
     "confirm_promise": "remind_promise", "ready": "remind_readback",
 }
@@ -362,6 +366,8 @@ def _reminder_reply(session: Session, outcome, lang: str) -> Reply:
     c = outcome.customer
     values = {**_n(c), "amount": group_inr(outcome.amount)}
     key = _REMINDER_KEYS.get(outcome.status, "remind_recent")
+    if outcome.status == "sent" and outcome.reminder.channel == ReminderChannel.SIMULATED:
+        key = "remind_done"
     if outcome.status == "confirm_recent":
         last = last_sent_at(session, c.merchant_id).get(c.id)
         days = (now_ist().date() - last.date()).days if last else 0
@@ -384,7 +390,12 @@ def _send_reminder(session: Session, merchant_id: int, st: ConvState, customer: 
         params = {"customer_id": customer.id, "force": False, "schedule": True}
     else:
         return reply  # nothing to confirm: no opt-in, nothing due, stopped...
-    lines = [f"{customer.display_name}: ₹{group_inr(outcome.amount)}", "Pay link ke saath, WhatsApp par"]
+    destination = (
+        "WhatsApp test number par jayega; payment link demo-only hai"
+        if settings.whatsapp_test_send_ready and is_demo_recipient(customer.phone)
+        else "In-app customer chat only; WhatsApp par nahi jayega"
+    )
+    lines = [f"{customer.display_name}: ₹{group_inr(outcome.amount)}", destination]
     return _pending(session, merchant_id, PendingKind.SEND_REMINDER, params, reply, lines)
 
 
@@ -506,7 +517,10 @@ def execute(session: Session, action: PendingAction, lang: str, exclude_names: l
         if outcome.status == "confirm_night":  # sent recently AND it is night: one more question
             params = {**p, "force": True, "schedule": True}
             return _pending(session, action.merchant_id, PendingKind.SEND_REMINDER, params, reply)
-        if outcome.done:
+        if outcome.status == "scheduled":
+            status = say("remind_scheduled_status", lang, IntentType.SEND_REMINDER.value)
+            reply.card = {"type": "scheduled", "text": status.text}
+        elif outcome.done:
             reply.card = {"type": "done", "customer_id": outcome.customer.id, "name": outcome.customer.display_name,
                           "text": reply.text}
         return reply
@@ -522,10 +536,20 @@ def execute(session: Session, action: PendingAction, lang: str, exclude_names: l
         result = approve_batch(session, batch, [c.id for c in excluded])
     except BatchClosed:
         return say("expired", lang, IntentType.CONFIRM.value)
-    if result.scheduled:
+    if result.failed:
+        if not result.sent and not result.scheduled:
+            reply = say("batch_delivery_failed", lang, IntentType.CONFIRM.value)
+        else:
+            simulated = any(r.channel == ReminderChannel.SIMULATED for r in result.sent)
+            key = "batch_partial_simulated" if simulated else "batch_partial"
+            reply = say(key, lang, IntentType.CONFIRM.value, None, sent=len(result.sent),
+                        scheduled=len(result.scheduled), failed=len(result.failed))
+    elif result.scheduled:
         reply = say("batch_scheduled", lang, IntentType.CONFIRM.value, None, count=len(result.scheduled))
     elif result.sent:
-        reply = say("batch_done", lang, IntentType.CONFIRM.value, None, count=len(result.sent))
+        key = ("batch_done_simulated" if all(r.channel == ReminderChannel.SIMULATED for r in result.sent)
+               else "batch_done")
+        reply = say(key, lang, IntentType.CONFIRM.value, None, count=len(result.sent))
     else:
         reply = say("batch_skipped", lang, IntentType.CONFIRM.value)
     if names and lang != "ta-IN":

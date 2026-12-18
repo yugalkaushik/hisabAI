@@ -9,6 +9,7 @@ from fastapi.responses import HTMLResponse
 from sqlmodel import Session, select
 
 from app.clock import now_ist
+from app.config import settings
 from app.db import get_session
 from app.models import Customer, Merchant, PayLink, PayLinkStatus, PaymentChannel
 from app.services import soundbox
@@ -23,6 +24,8 @@ MAX_TOKEN_CHARS = 64
 
 
 def _link_or_404(session: Session, token: str) -> PayLink:
+    if not settings.simulated_payments_enabled:
+        raise HTTPException(404, "Not found")
     link = None
     if 0 < len(token) <= MAX_TOKEN_CHARS:
         link = session.exec(select(PayLink).where(PayLink.token == token)).first()
@@ -73,7 +76,7 @@ def pay(
     customer = session.get(Customer, link.customer_id)
     result = receive_payment(
         session, link.merchant_id, customer.name_latin.upper(), amount,
-        PaymentChannel.PAY_LINK, _payer_vpa(customer), pay_link_id=link.id,
+        PaymentChannel.DEMO_LINK, _payer_vpa(customer), pay_link_id=link.id,
     )
     background.add_task(soundbox.announce, amount, result.matched)
     ctx = _context(session, link) | {

@@ -8,6 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Re
 from fastapi.responses import HTMLResponse
 from sqlmodel import Session, select
 
+from app.config import settings
 from app.db import get_session
 from app.events import publish
 from app.models import Actor, Customer, CustomerMessage, Direction
@@ -40,7 +41,8 @@ def _customer_or_404(session: Session, customer_id: int) -> Customer:
 @router.get("/customer/{customer_id}/chat", response_class=HTMLResponse)
 def chat(request: Request, customer_id: int, session: Session = Depends(get_session)):
     customer = _customer_or_404(session, customer_id)
-    ctx = {"customer": customer, "merchant": get_merchant(session), "messages": _thread(session, customer_id)}
+    ctx = {"customer": customer, "merchant": get_merchant(session), "messages": _thread(session, customer_id),
+           "whatsapp_mode": settings.whatsapp_mode}
     if request.headers.get("HX-Request") == "true":
         return templates.TemplateResponse(request, "partials/chat_thread.html", ctx)
     return templates.TemplateResponse(request, "customer/chat.html", ctx)

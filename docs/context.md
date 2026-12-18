@@ -10,7 +10,7 @@ HisabAI is a voice and photo khata (udhaar ledger) for small Indian shopkeepers,
 
 - They click a photo of their handwritten udhaar notebook, and AI turns it into a digital khata.
 - They speak in Hindi, Tamil or English ("Ramesh ko 300 udhaar likh do", "Ramesh ka kitna baaki hai?", "reminder bhej do"), and AI understands and answers by voice.
-- WhatsApp reminders with a Paytm payment link go out only after the shopkeeper confirms.
+- Confirmed reminders can use a clearly labeled demo payment page; no real money moves.
 - When a customer pays through Paytm, the khata updates by itself and the Soundbox announces it.
 - When the AI is not sure, it asks a one-tap question instead of guessing.
 - Supplier bills, udhaar and QR sales together show the shop's cash gap, and a partner lender can offer a working capital loan.
@@ -32,7 +32,7 @@ Hackathon track: Credit, "Credit for the merchant and the micro-enterprise".
 | UPI | India's real-time payment system. The payer's name shows up in uppercase, often shortened ("R KUMAR") |
 | VPA | UPI ID, like `name@bank` |
 | QR sale | A payment the shop received through its Paytm QR code |
-| Pay link | A Paytm payment link sent in a reminder, tied to one customer |
+| Pay link | A customer-specific payment page sent in a reminder; this prototype's link is simulated |
 | Payable | Money the shop owes a supplier |
 | KFS | Key Fact Statement: the lender's one-page summary of loan cost, shown before signing |
 | NBFC | Non-bank lender regulated by RBI |
@@ -80,6 +80,7 @@ These rules are fixed. Implement them in plain Python, not in prompts.
 **Loan readiness**
 
 - R21. Loan size uses only Paytm-verified data (QR sales, udhaar repaid through Paytm) and supplier bills. Self-written khata numbers are shown for context only.
+  Simulated demo pay-link payments are ledger-only and never count as Paytm-verified repayments.
 - R22. Label it "Loan readiness (not a credit score)". The offer card always says "The lender decides" and every KFS value is marked "Demo".
 - R23. Formula and checklist: see `docs/system-design.md` section 7.7.
 
@@ -107,7 +108,7 @@ The seed builds an established shop that has used HisabAI for about 50 days. "To
 
 ### 4.2 Named customers (12)
 
-Phones are fake (`+91 90000 000NN`). If `DEMO_CUSTOMER_PHONE` is set, use it for Ramesh doodh wala so a real phone receives his reminder.
+Phones are fake (`+91 90000 000NN`). For live Cloud API testing, `DEMO_CUSTOMER_PHONE` is the only recipient allowed when `SIMULATED_PAYMENTS=true`; the linked payment page remains simulated.
 
 | # | display_name | name_latin | name_native | greeting_name | aliases | upi_names | opt-in | Ledger history | Balance |
 |---|---|---|---|---|---|---|---|---|---|
@@ -270,7 +271,8 @@ Display text is in simple Hinglish (Latin letters) so everyone can read it on sc
 | add_done | Likh diya. Ab {name} ka ₹{balance} baaki hai. | लिख दिया। अब {name_native} का ₹{balance} बाकी है। | Done. {name} now owes ₹{balance}. |
 | pay_readback | {name} ne ₹{amount} diye. Sahi hai? | {name_native} ने ₹{amount} दिए। सही है? | {name} paid ₹{amount}. Correct? |
 | remind_readback | {name} ko ₹{amount} ka reminder bhej du? | {name_native} को ₹{amount} का रिमाइंडर भेज दूँ? | Send {name} a reminder for ₹{amount}? |
-| remind_done | Reminder bhej diya. | रिमाइंडर भेज दिया। | Reminder sent. |
+| remind_done | Reminder app chat mein dikhaya. WhatsApp par nahi bheja. | रिमाइंडर ऐप चैट में दिखाया। व्हाट्सऐप पर नहीं भेजा। | Reminder shown in the in-app chat. Not sent on WhatsApp. |
+| remind_sent | Reminder WhatsApp par bhej diya. | रिमाइंडर व्हाट्सऐप पर भेज दिया। | Reminder sent on WhatsApp. |
 | remind_recent | {name} ko {days} din pehle reminder gaya tha. Phir bhi bhejun? | {name_native} को {days} दिन पहले रिमाइंडर गया था। फिर भी भेजूँ? | {name} got a reminder {days} days ago. Send again? |
 | remind_no_optin | {name} ne WhatsApp reminder ke liye haan nahi kaha hai. Aap link khud share kar sakte hain. | {name_native} ने व्हाट्सऐप रिमाइंडर के लिए हाँ नहीं कहा है। आप लिंक खुद शेयर कर सकते हैं। | {name} has not agreed to WhatsApp reminders. You can share the link yourself. |
 | remind_night | Abhi raat hai. Kal subah 9 baje bhej du? | अभी रात है। कल सुबह 9 बजे भेज दूँ? | It is late. Send at 9 tomorrow morning? |

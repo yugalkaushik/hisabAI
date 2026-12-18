@@ -46,9 +46,24 @@ VOICE: dict[str, dict[str, str]] = {
         "en": "Send {name} a reminder for ₹{amount}?",
     },
     "remind_done": {
-        "display_hi": "Reminder bhej diya.",
-        "speak_hi": "रिमाइंडर भेज दिया।",
-        "en": "Reminder sent.",
+        "display_hi": "Reminder app chat mein dikhaya. WhatsApp par nahi bheja.",
+        "speak_hi": "रिमाइंडर ऐप चैट में दिखाया। व्हाट्सऐप पर नहीं भेजा।",
+        "en": "Reminder shown in the in-app chat. Not sent on WhatsApp.",
+    },
+    "remind_sent": {
+        "display_hi": "Reminder WhatsApp par bhej diya.",
+        "speak_hi": "रिमाइंडर व्हाट्सऐप पर भेज दिया।",
+        "en": "Reminder sent on WhatsApp.",
+    },
+    "remind_delivery_unavailable": {
+        "display_hi": "WhatsApp API setup adhura hai. Reminder nahi bheja.",
+        "speak_hi": "व्हाट्सऐप API सेटअप अधूरा है। रिमाइंडर नहीं भेजा।",
+        "en": "WhatsApp API setup is incomplete. No reminder was sent.",
+    },
+    "remind_delivery_failed": {
+        "display_hi": "{name} ko WhatsApp reminder nahi gaya. Setup ya number check karke dobara try karein.",
+        "speak_hi": "{name_native} को व्हाट्सऐप रिमाइंडर नहीं गया। सेटअप या नंबर जाँचकर फिर कोशिश करें।",
+        "en": "The WhatsApp reminder to {name} was not confirmed. Check the setup or number before retrying.",
     },
     "remind_recent": {
         "display_hi": "{name} ko {days} din pehle reminder gaya tha. Phir bhi bhejun?",
@@ -64,6 +79,11 @@ VOICE: dict[str, dict[str, str]] = {
         "display_hi": "Abhi raat hai. Kal subah 9 baje bhej du?",
         "speak_hi": "अभी रात है। कल सुबह 9 बजे भेज दूँ?",
         "en": "It is late. Send at 9 tomorrow morning?",
+    },
+    "remind_scheduled_status": {
+        "display_hi": "Schedule hua. Abhi nahi bheja.",
+        "speak_hi": "शेड्यूल हुआ। अभी नहीं भेजा।",
+        "en": "Scheduled. Not sent yet.",
     },
     "remind_recent_today": {
         "display_hi": "{name} ko aaj hi reminder gaya tha. Phir bhi bhejun?",
@@ -86,14 +106,14 @@ VOICE: dict[str, dict[str, str]] = {
         "en": "Reminders for {name} are paused.",
     },
     "remind_scheduled": {
-        "display_hi": "Theek hai, {name} ko kal subah 9 baje bhej dunga.",
-        "speak_hi": "ठीक है, {name_native} को कल सुबह 9 बजे भेज दूँगा।",
-        "en": "Okay, {name} gets it at 9 tomorrow morning.",
+        "display_hi": "{name} ka reminder kal subah 9 baje ke liye schedule kiya. Abhi nahi bheja.",
+        "speak_hi": "{name_native} का रिमाइंडर कल सुबह 9 बजे के लिए शेड्यूल किया। अभी नहीं भेजा।",
+        "en": "{name}'s reminder is scheduled for 9 tomorrow morning. It has not been sent yet.",
     },
     "remind_already_scheduled": {
-        "display_hi": "{name} ka reminder kal subah 9 baje jayega.",
-        "speak_hi": "{name_native} का रिमाइंडर कल सुबह 9 बजे जाएगा।",
-        "en": "{name}'s reminder goes at 9 tomorrow morning.",
+        "display_hi": "{name} ka reminder kal subah 9 baje ke liye schedule hai. Abhi nahi bheja.",
+        "speak_hi": "{name_native} का रिमाइंडर कल सुबह 9 बजे के लिए शेड्यूल है। अभी नहीं भेजा।",
+        "en": "{name}'s reminder is scheduled for 9 tomorrow morning. It has not been sent yet.",
     },
     "no_customer": {
         "display_hi": "{name} naam ka koi customer nahi mila.",
@@ -169,6 +189,26 @@ VOICE: dict[str, dict[str, str]] = {
         "display_hi": "{count} reminder bhej diye.",
         "speak_hi": "{count} रिमाइंडर भेज दिए।",
         "en": "Sent {count} reminders.",
+    },
+    "batch_done_simulated": {
+        "display_hi": "{count} reminder app chat mein dikhaye. WhatsApp par nahi bheje.",
+        "speak_hi": "{count} रिमाइंडर ऐप चैट में दिखाए। व्हाट्सऐप पर नहीं भेजे।",
+        "en": "Showed {count} reminders in the in-app chat. None were sent on WhatsApp.",
+    },
+    "batch_partial": {
+        "display_hi": "{sent} reminder WhatsApp par gaye, {scheduled} schedule hue, {failed} nahi gaye.",
+        "speak_hi": "{sent} रिमाइंडर व्हाट्सऐप पर गए, {scheduled} शेड्यूल हुए, {failed} नहीं गए।",
+        "en": "{sent} reminders sent, {scheduled} scheduled, and {failed} not sent.",
+    },
+    "batch_partial_simulated": {
+        "display_hi": "{sent} reminder app chat mein dikhaye, {scheduled} schedule hue, {failed} nahi gaye.",
+        "speak_hi": "{sent} रिमाइंडर ऐप चैट में दिखाए, {scheduled} शेड्यूल हुए, {failed} नहीं गए।",
+        "en": "{sent} reminders shown in the in-app chat, {scheduled} scheduled, and {failed} not delivered.",
+    },
+    "batch_delivery_failed": {
+        "display_hi": "Koi reminder WhatsApp par nahi gaya. API setup ya customer number check karein.",
+        "speak_hi": "कोई रिमाइंडर व्हाट्सऐप पर नहीं गया। API सेटअप या ग्राहक का नंबर जाँचें।",
+        "en": "No WhatsApp reminders were sent. Check the API setup or customer numbers.",
     },
     "batch_scheduled": {
         "display_hi": "{count} reminder kal subah 9 baje jayenge.",

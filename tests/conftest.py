@@ -64,3 +64,4 @@ def no_external_ai(monkeypatch):
     monkeypatch.setattr(settings, "SCAN_DEMO_DELAY_SECONDS", 0)
     monkeypatch.setattr(settings, "FAKE_NOW", "")  # tests set their own clock
     monkeypatch.setattr(settings, "SAMPLE_DATA", True)  # tests run on the sample shop and sample AI results
+    monkeypatch.setattr(settings, "SIMULATED_PAYMENTS", False)

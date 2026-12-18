@@ -15,7 +15,13 @@ services:
         value: sqlite:///./hisabai.db
       - key: BASE_URL
         value: https://hisabai-hackathon-yugalkaushik.onrender.com
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: SCAN_TIMEOUT_SECONDS
+        value: "60"
       - key: DEMO_MODE
-        value: "true"
+        value: "false"
       - key: SAMPLE_DATA
-        value: "true"
+        value: "false"
+      - key: SIMULATED_PAYMENTS
+        value: "false"

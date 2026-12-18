@@ -7,6 +7,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
+from app.config import settings
 from app.db import get_session
 from app.models import PaymentChannel, ReviewKind, ReviewTask
 from app.services import replies, soundbox
@@ -30,6 +31,8 @@ class SimulatedPayment(BaseModel):
 def simulate_qr_payment(body: SimulatedPayment, background: BackgroundTasks,
                         session: Session = Depends(get_session)) -> dict:
     """A payment to the shop's QR, as Paytm would report it."""
+    if not settings.SAMPLE_DATA:
+        raise HTTPException(404, "Not found")
     merchant = get_merchant(session)
     payer = body.payer_name.strip().upper()
     if not payer:

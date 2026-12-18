@@ -23,14 +23,30 @@ def test_stage_has_three_panels(client, engine):
     ramesh = cid(engine, "Ramesh doodh wala")
     assert f'src="/customer/{ramesh}/chat"' in html           # Ramesh doodh wala is the default
     assert 'allow="microphone; camera; autoplay"' in html
+    assert 'aria-label="Customer phone preview"' in html and "WhatsApp conversation preview" in html
+    assert "Separate customer-side phone preview" in html
     assert html.count('&#34;name&#34;') + html.count('"name":') == 42  # every customer is in the picker
+    header = html.split("<!-- Tabs when", 1)[0]
+    assert "Live AI" not in header and "Prototype for Paytm Build for India AI Hackathon" not in header
     assert "Start demo" in html and "Soundbox at the counter" in html
-    assert "Prototype for Paytm Build for India AI Hackathon" in html
 
 
 def test_stage_selects_customer_from_query(client, engine):
     raju = cid(engine, "Raju driver")
     assert f'src="/customer/{raju}/chat"' in client.get("/", params={"customer": raju}).text
+
+
+def test_new_opted_in_customer_appears_in_phone_preview(client):
+    created = client.post("/api/customers", data={
+        "name": "New Preview Customer", "phone": "9876543210", "whatsapp_opt_in": "on",
+    })
+    assert created.status_code == 201
+    customer_id = created.json()["customer_id"]
+
+    stage = client.get("/", params={"customer": customer_id}).text
+
+    assert f'src="/customer/{customer_id}/chat"' in stage
+    assert "New Preview Customer" in stage
 
 
 def test_chat_shows_reminder_with_link_and_reply(client, engine):

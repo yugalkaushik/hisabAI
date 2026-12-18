@@ -52,6 +52,7 @@ class EntrySource(str, Enum):
     MANUAL = "MANUAL"
     QR = "QR"
     PAY_LINK = "PAY_LINK"
+    DEMO_LINK = "DEMO_LINK"
 
 
 class EntryStatus(str, Enum):
@@ -80,6 +81,7 @@ class PayableStatus(str, Enum):
 class PaymentChannel(str, Enum):
     QR = "QR"
     PAY_LINK = "PAY_LINK"
+    DEMO_LINK = "DEMO_LINK"
 
 
 class PaymentStatus(str, Enum):

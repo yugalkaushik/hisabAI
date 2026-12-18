@@ -1,9 +1,11 @@
 """App settings, read from .env. Model ids are config values, never constants in code."""
 
+import ipaddress
 import logging
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -23,7 +25,7 @@ class Settings(BaseSettings):
     SARVAM_LLM_FAST: str = "sarvam-105b-conversations"
     SARVAM_LLM_SMART: str = "sarvam-105b"
     SARVAM_DOC_LANGUAGE: str = "hi-IN"
-    SCAN_TIMEOUT_SECONDS: int = 15
+    SCAN_TIMEOUT_SECONDS: int = 60
     # "parse" (Document AI Parse, then the FAST model makes rows) or "extract" (Document AI Extract)
     SCAN_PIPELINE: str = "parse"
     # In fixtures mode, show the "reading" state this long so the flow looks the same
@@ -43,6 +45,7 @@ class Settings(BaseSettings):
     # false (default): start with only your shop, no made-up customers, and never show sample AI
     # results. true: the sample shop from docs/context.md section 4 for rehearsing the demo script.
     SAMPLE_DATA: bool = False
+    SIMULATED_PAYMENTS: bool = False
     SHOP_NAME: str = "Meri Dukaan"
     OWNER_NAME: str = ""
     SHOP_CITY: str = ""
@@ -74,8 +77,46 @@ class Settings(BaseSettings):
         return bool(self.SARVAM_API_KEY) and not self.DEMO_MODE
 
     @property
+    def ai_mode(self) -> str:
+        if self.ai_live:
+            return "live"
+        return "fixtures" if self.SAMPLE_DATA else "unavailable"
+
+    @property
     def whatsapp_live(self) -> bool:
-        return bool(self.WHATSAPP_TOKEN and self.WHATSAPP_PHONE_NUMBER_ID)
+        return bool(self.WHATSAPP_TOKEN and self.WHATSAPP_PHONE_NUMBER_ID and self.WHATSAPP_TEMPLATE_NAME)
+
+    @property
+    def whatsapp_ready(self) -> bool:
+        """A usable sender needs complete credentials and an externally reachable HTTPS base URL."""
+        if not self.whatsapp_live:
+            return False
+        parsed = urlsplit(self.BASE_URL)
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme != "https" or not host or host == "localhost" or host.endswith(".localhost"):
+            return False
+        try:
+            if not ipaddress.ip_address(host).is_global:
+                return False
+        except ValueError:
+            pass
+        return True
+
+    @property
+    def simulated_payments_enabled(self) -> bool:
+        return self.DEMO_MODE or self.SAMPLE_DATA or self.SIMULATED_PAYMENTS
+
+    @property
+    def whatsapp_test_send_ready(self) -> bool:
+        return self.whatsapp_ready and not self.DEMO_MODE and self.SIMULATED_PAYMENTS and bool(self.DEMO_CUSTOMER_PHONE)
+
+    @property
+    def whatsapp_mode(self) -> str:
+        if self.whatsapp_test_send_ready:
+            return "live"
+        if self.simulated_payments_enabled:
+            return "simulated"
+        return "unavailable"
 
 
 @lru_cache

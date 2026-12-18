@@ -4,8 +4,12 @@ from datetime import date, timedelta
 
 from sqlmodel import Session, select
 
-from app.models import AuditEvent, EntryKind, EntrySource, LedgerEntry, Payable, Supplier
+from app.models import (
+    AuditEvent, EntryKind, EntrySource, LedgerEntry, Payable, PaymentChannel, Supplier,
+)
 from app.services.loan import compute_readiness, kfs_rows
+from app.services.matching import receive_payment
+from app.services.paylinks import create_pay_link
 from tests.test_matching import cust, mid
 
 TODAY = date(2026, 12, 18)
@@ -51,6 +55,23 @@ def test_fake_udhaar_never_raises_the_loan(session):
     add_udhaar(session, "Pappu chai wala", 50_000)
     after = compute_readiness(session, mid(session))
     assert after.suggested_loan <= before
+
+
+def test_demo_pay_link_repayment_is_not_paytm_verified(session):
+    customer = cust(session, "Ramesh doodh wala")
+    link = create_pay_link(session, mid(session), customer.id, 1000)
+    before = compute_readiness(session, mid(session))
+
+    result = receive_payment(
+        session, mid(session), "SOMEONE ELSE", 1000, PaymentChannel.DEMO_LINK, pay_link_id=link.id,
+    )
+    after = compute_readiness(session, mid(session))
+
+    assert result.matched and result.customer.id == customer.id
+    entry = session.exec(select(LedgerEntry).where(LedgerEntry.payment_id == result.payment.id)).one()
+    assert entry.source == EntrySource.DEMO_LINK
+    assert after.repaid_30d == before.repaid_30d + 1000
+    assert after.repaid_via_paytm_30d == before.repaid_via_paytm_30d
 
 
 def test_low_recovery_is_not_ready_with_partial_score(session):

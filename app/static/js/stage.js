@@ -89,8 +89,8 @@ document.addEventListener("alpine:init", () => {
         case "customer.created":
           if (d.customer_id && !this.customers.some((c) => c.id === d.customer_id)) {
             this.customers.push({ id: d.customer_id, name: d.name });
-            if (!this.customer) this.showCustomer(d.customer_id);
           }
+          if (d.customer_id) this.showCustomer(d.customer_id);
           break;
         case "demo.reset":
           this.reloadStage();

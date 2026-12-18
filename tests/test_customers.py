@@ -84,6 +84,15 @@ def test_reset_keeps_it_empty(empty_engine, fixed_now):
         assert s.exec(select(Customer)).all() == [] and s.exec(select(Merchant)).one()
 
 
+def test_demo_data_endpoints_are_disabled_for_a_live_shop(empty_client):
+    assert empty_client.get("/health").json()["ai_mode"] == "unavailable"
+    assert empty_client.post("/api/demo/reset").status_code == 404
+    assert empty_client.post("/api/payments/simulate", json={
+        "payer_name": "TEST PAYER", "amount": 100,
+    }).status_code == 404
+    assert empty_client.get("/pay/test-token").status_code == 404
+
+
 def test_photo_is_never_filled_with_sample_rows(empty_client, empty_engine, tmp_path, monkeypatch):
     monkeypatch.setattr(vision, "UPLOAD_DIR", tmp_path)
     sid = empty_client.post("/api/scan/khata", files={"image": ("page.jpg", photo(), "image/jpeg")}).json()["scan_id"]

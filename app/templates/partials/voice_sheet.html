@@ -180,6 +180,14 @@
                     <span x-show="!(turn.card.amount !== undefined && turn.card.name)">Ho gaya</span>
                   </div>
                 </template>
+
+                <!-- Card: scheduled, not sent yet -->
+                <template x-if="turn.card && turn.card.type === 'scheduled'">
+                  <div class="mt-2 flex items-center gap-2 rounded-2xl bg-warning-50 px-3.5 py-2.5 text-[13px] font-semibold text-warning-ink" role="status">
+                    <i data-lucide="alarm-clock" class="h-4 w-4 shrink-0"></i>
+                    <span x-text="turn.card.text"></span>
+                  </div>
+                </template>
               </div>
             </div>
           </template>

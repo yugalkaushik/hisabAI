@@ -10,10 +10,14 @@ import pytest
 from sqlmodel import Session, select
 
 from app import clock
-from app.models import AuditEvent, CustomerMessage, Direction, EntrySource, LedgerEntry, PendingAction, PendingStatus
+from app.models import (
+    AuditEvent, CustomerMessage, Direction, EntrySource, LedgerEntry, PendingAction, PendingStatus, Reminder,
+    ReminderChannel, ReminderStatus,
+)
 from app.services import intents, sarvam_client, voice
 from app.services.intents import IntentType, SummaryType, parse_amount, parse_intent, parse_rules
 from app.services.khata import customer_status
+from app.services.reminders import send_due_scheduled
 from tests.test_matching import cust, mid
 
 
@@ -161,7 +165,7 @@ def test_demo_step_5_reminder_by_voice(session):
     ask = turn(session, "Reminder bhej do")  # "use last customer"
     assert ask.text == "Ramesh doodh wala ko ₹1,200 ka reminder bhej du?"
     assert session.exec(select(CustomerMessage).where(CustomerMessage.customer_id == ramesh.id)).all() == []
-    assert turn(session, "haan").text == "Reminder bhej diya."
+    assert turn(session, "haan").text == "Reminder app chat mein dikhaya. WhatsApp par nahi bheja."
     [msg] = session.exec(select(CustomerMessage).where(CustomerMessage.customer_id == ramesh.id,
                                                        CustomerMessage.direction == Direction.OUT)).all()
     assert "₹1,200" in msg.text and "/pay/" in msg.text
@@ -175,7 +179,20 @@ def test_reminder_warnings_by_voice(session):
 
     clock.set_fake_now(clock.now_ist().replace(hour=22))
     assert turn(session, "Arif ko reminder bhejo").text == "Abhi raat hai. Kal subah 9 baje bhej du?"
-    assert turn(session, "haan").text == "Theek hai, Arif bhai ko kal subah 9 baje bhej dunga."
+    scheduled = turn(session, "haan")
+    assert scheduled.text == "Arif bhai ka reminder kal subah 9 baje ke liye schedule kiya. Abhi nahi bheja."
+    assert scheduled.card == {"type": "scheduled", "text": "Schedule hua. Abhi nahi bheja."}
+    [reminder] = session.exec(select(Reminder).where(Reminder.customer_id == cust(session, "Arif bhai").id)).all()
+    assert reminder.status == ReminderStatus.SCHEDULED and reminder.channel == ReminderChannel.SIMULATED
+    assert session.exec(select(CustomerMessage).where(CustomerMessage.customer_id == reminder.customer_id)).all() == []
+
+    next_morning = (clock.now_ist() + timedelta(days=1)).replace(hour=9, minute=1)
+    clock.set_fake_now(next_morning)
+    assert send_due_scheduled(session) == 1
+    assert reminder.status == ReminderStatus.SENT
+    assert session.exec(select(CustomerMessage).where(
+        CustomerMessage.customer_id == reminder.customer_id, CustomerMessage.direction == Direction.OUT
+    )).one().text == reminder.message_text
 
 
 def test_payment_by_voice_and_cancel(session):
@@ -205,14 +222,15 @@ def test_batch_by_voice_with_one_left_out(session):
     assert ask.text == "Aaj 6 logon ko reminder, total ₹4,850. Bhej du?"
     assert len(ask.card["lines"]) == 6
     done = turn(session, "Arif ko mat bhejo, baaki bhej do")
-    assert done.text == "5 reminder bhej diye. Arif bhai ko nahi bheja."
+    assert done.text == "5 reminder app chat mein dikhaye. WhatsApp par nahi bheje. Arif bhai ko nahi bheja."
 
 
 def test_haan_approves_a_batch_prepared_by_tap(session):
     from app.services.reminders import prepare_batch
 
     prepare_batch(session, mid(session))
-    assert turn(session, "haan, sab bhej do").text == "6 reminder bhej diye."
+    assert turn(session, "haan, sab bhej do").text == \
+        "6 reminder app chat mein dikhaye. WhatsApp par nahi bheje."
     assert turn(session, "haan").text == "Abhi haan karne ke liye kuch nahi hai."
 
 

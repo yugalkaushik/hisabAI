@@ -2,7 +2,7 @@
 
 from datetime import datetime, time
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
@@ -32,8 +32,8 @@ class FakeTimeRequest(BaseModel):
 def demo_state() -> dict:
     now = now_ist()
     return {
-        "ai_mode": "live" if settings.ai_live else "fixtures",
-        "whatsapp": "live" if settings.whatsapp_live else "simulated",
+        "ai_mode": settings.ai_mode,
+        "whatsapp": settings.whatsapp_mode,
         "fake_time": fake_now_active(),
         "fake_time_from_env": bool(settings.FAKE_NOW),
         "sample_data": settings.SAMPLE_DATA,
@@ -43,6 +43,11 @@ def demo_state() -> dict:
     }
 
 
+def _require_sample_data() -> None:
+    if not settings.SAMPLE_DATA:
+        raise HTTPException(404, "Not found")
+
+
 @router.get("/state")
 def state() -> dict:
     return demo_state()
@@ -50,6 +55,7 @@ def state() -> dict:
 
 @router.post("/reset")
 def reset_demo() -> dict:
+    _require_sample_data()
     reset_and_seed(engine)
     voice.reset_state()
     publish("demo.reset")
@@ -58,6 +64,7 @@ def reset_demo() -> dict:
 
 @router.post("/fake-time")
 def fake_time(body: FakeTimeRequest) -> dict:
+    _require_sample_data()
     if body.on:
         today = datetime.now(IST).date()
         clock.set_fake_now(datetime.combine(today, FAKE_TIME_OF_DAY, IST), ticking=True)
@@ -70,6 +77,7 @@ def fake_time(body: FakeTimeRequest) -> dict:
 @router.post("/soundbox-test")
 def soundbox_test() -> dict:
     """Plays a sample line on the Soundbox panel. Never a balance (rule R17)."""
+    _require_sample_data()
     amount = 100
     event = {
         "amount": amount,

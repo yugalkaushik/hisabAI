@@ -28,6 +28,7 @@ from app.models import (
     BatchStatus,
     Reminder,
     ReminderBatch,
+    ReminderChannel,
     ReminderStatus,
     ReviewStatus,
     ReviewTask,
@@ -236,11 +237,13 @@ def _activity(session: Session, merchant_id: int, limit: int = 8) -> list[Activi
         EntrySource.MANUAL: "banknote",
         EntrySource.QR: "qr-code",
         EntrySource.PAY_LINK: "link",
+        EntrySource.DEMO_LINK: "link",
     }
     for e in entries:
         name = names.get(e.customer_id, "")
         if e.kind == EntryKind.PAYMENT:
-            how = {"QR": "Paytm QR", "PAY_LINK": "Pay link", "MANUAL": "Cash"}.get(e.source.value, "Jama")
+            how = {"QR": "Paytm QR", "PAY_LINK": "Pay link", "DEMO_LINK": "Demo pay link",
+                   "MANUAL": "Cash"}.get(e.source.value, "Jama")
             items.append(Activity(e.created_at, source_icon[e.source], f"{name} ne diye", how, e.amount, "success", e.customer_id))
         else:
             how = {"PHOTO": "Photo se", "VOICE": "Voice se"}.get(e.source.value, "Udhaar")
@@ -397,12 +400,22 @@ def _handled_today(session: Session, merchant_id: int, today: date) -> tuple[str
     ).first()
     if batch is None or batch.prepared_at.date() != today:
         return None
-    if batch.status == BatchStatus.SKIPPED:
-        return copy.display("batch_skipped"), 0
     reminders = session.exec(select(Reminder).where(Reminder.batch_id == batch.id)).all()
     scheduled = sum(1 for r in reminders if r.status == ReminderStatus.SCHEDULED)
+    sent = [r for r in reminders if r.status == ReminderStatus.SENT]
+    failed = sum(1 for r in reminders if r.status == ReminderStatus.FAILED)
+    if batch.status == BatchStatus.SKIPPED and not failed:
+        return copy.display("batch_skipped"), 0
+    if failed and sent:
+        simulated = any(r.channel == ReminderChannel.SIMULATED for r in sent)
+        key = "batch_partial_simulated" if simulated else "batch_partial"
+        return copy.display(key, sent=len(sent), scheduled=scheduled, failed=failed), batch.total_amount
+    if failed:
+        return copy.display("batch_delivery_failed"), 0
     if scheduled:
         return copy.display("batch_scheduled", count=scheduled), batch.total_amount
+    if sent and all(r.channel == ReminderChannel.SIMULATED for r in sent):
+        return copy.display("batch_done_simulated", count=len(sent)), batch.total_amount
     return copy.display("batch_done", count=batch.count), batch.total_amount
 
 

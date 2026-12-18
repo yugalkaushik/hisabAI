@@ -24,7 +24,7 @@ A voice and photo khata (udhaar ledger) for small Indian shopkeepers inside the 
 
 1. **Stack:** Python 3.11+, FastAPI, Uvicorn, Jinja2, HTMX 2, Alpine.js 3, Tailwind CSS (Play CDN), Lucide icons, SQLite with SQLModel, httpx, `sarvamai`, rapidfuzz, Pillow, sse-starlette, pydantic-settings, tzdata, pytest. No Node, no frontend build step, no React.
 2. **Manual control.** The presenter does everything by hand. Voice comes from the real microphone (push to talk), photos from the real camera. Nothing sends or runs on a timer by itself. The evening batch runs only when the user taps "Prepare tonight's reminders" or asks by voice. Only two kinds of audio play automatically, because the user caused them: the voice reply right after the shopkeeper's own voice turn, and the Soundbox line when a payment arrives. Browsers block audio until the first click, so `/` shows a one-time "Start demo" button that unlocks audio, and the iframes use `allow="microphone; camera; autoplay"`.
-3. **Real AI by default.** Use Sarvam's real APIs when `SARVAM_API_KEY` is set. Use fixtures only when `DEMO_MODE=true`, the key is missing, or a call fails. The demo must never get stuck: every failure shows a friendly toast and a manual path.
+3. **Real AI by default.** Use Sarvam's real APIs when `SARVAM_API_KEY` is set and `DEMO_MODE=false`. Use fixtures only when `SAMPLE_DATA=true` and live AI is disabled or fails. With `SAMPLE_DATA=false`, show a friendly failure and manual path instead of fabricated results.
 4. **AI never does maths.** Balances, totals, ages, cash gap and loan size come from Python and the database. Spoken and written replies are filled from templates with database values.
 5. **Confirm before writing or sending.** Follow rules R6 to R9 and R12 to R16 in `docs/context.md` exactly.
 6. **Privacy rules.** The Soundbox never speaks a balance. No audio is stored. Every AI suggestion and every confirmation goes into the audit log.
@@ -54,7 +54,7 @@ Work in this order. After each milestone, run the app and the tests, and fix pro
 - Speech to text: `client.speech_to_text.transcribe(file=..., model="saaras:v4", mode="transcribe", language_code=...)`. Max 30 s per call, so stop recording at 25 s.
 - Text to speech: `client.text_to_speech.convert(text=..., language_code="hi-IN", model="bulbul:v3", speaker="shubh", enable_preprocessing=True)`. Decode base64 from `audios`. Cache the audio files by hash.
 - Chat: `client.chat.completions_v2(model="sarvam-105b-conversations" or "sarvam-105b", messages=[...], response_format={"type": "json_schema", ...}, max_tokens=...)`. If `completions_v2` rejects these model ids or `json_schema`, use `client.chat.completions(...)` (v1) with the same messages, or `{"type": "json_object"}` plus Pydantic validation.
-- Document AI: `client.doc_ai.parse(file=[(name, fileobj, mime)], language="hi-IN", output_format="md", content_type="handwritten")`, then poll `get_status`, then `get_results`. It is asynchronous, so show progress, cache by image hash, and fall back to the fixture after 15 s. Structure the text with the fast model.
+- Document AI: `client.doc_ai.parse(file=[(name, fileobj, mime)], language="hi-IN", output_format="md", content_type="handwritten")`, then poll `get_status`, then `get_results`. It is asynchronous, so show progress, cache by image hash, and wait up to `SCAN_TIMEOUT_SECONDS` (60 s). Structure the text with the fast model.
 - Model ids and speaker come from `.env`. Check `pip show sarvamai` and docs.sarvam.ai if a method name differs, and adapt inside `sarvam_client.py` only.
 
 ## Design direction
@@ -155,7 +155,7 @@ A clean, modern Indian fintech app that feels trustworthy and friendly, in the s
 ## Code quality
 
 - Type hints everywhere, small functions, business rules in `services/`, no logic in templates beyond display.
-- Timeouts: speech-to-text 15 s, chat 8 s (fast model) and 25 s (smart model), Document AI: wait at most `SCAN_TIMEOUT_SECONDS` (15 s) on stage, then use the fixture and show the "Fixtures" badge. Retry once on 429 using `Retry-After`. Treat 402 (credits used up) as "switch to fixtures" with a clear banner.
+- Timeouts: speech-to-text 15 s, chat 8 s (fast model) and 25 s (smart model), Document AI: wait at most `SCAN_TIMEOUT_SECONDS` (60 s). Use a fixture after a failure only when `SAMPLE_DATA=true`; otherwise show the error and manual path. Retry once on 429 using `Retry-After`. Treat 402 (credits used up) as a clear error when sample data is off.
 - Secrets only in `.env`. Commit `.env.example`. Never log keys.
 - Log each AI call with latency and model id.
 - Tests from system design section 14, plus the seed numbers test. All tests must pass.

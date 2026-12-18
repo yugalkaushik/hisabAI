@@ -2,20 +2,17 @@ services:
   - type: web
     name: hisabai-hackathon-yugalkaushik
     runtime: python
-    plan: starter
+    branch: deploy/render-demo
+    plan: free
     region: singapore
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
     healthCheckPath: /health
-    disk:
-      name: hisabai-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.8
       - key: DATABASE_URL
-        value: sqlite:////var/data/hisabai.db
+        value: sqlite:///./hisabai.db
       - key: BASE_URL
         value: https://hisabai-hackathon-yugalkaushik.onrender.com
       - key: DEMO_MODE

@@ -93,7 +93,7 @@ def review(request: Request, session: Session = Depends(get_session)):
 def reminders(request: Request, session: Session = Depends(get_session)):
     merchant = get_merchant(session)
     page = reminders_page(session, merchant.id)
-    return templates.TemplateResponse(request, "app/reminders.html", {"r": page, "active": "reminders"})
+    return templates.TemplateResponse(request, "app/reminders.html", {"r": page, "merchant": merchant, "active": "reminders"})
 
 
 @router.get("/app/loan", response_class=HTMLResponse)

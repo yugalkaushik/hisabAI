@@ -186,6 +186,7 @@ class Merchant(TableBase, table=True):
     language: str = "hi-IN"
     upi_vpa: str = ""
     auto_thank_you: bool = True
+    reminder_frequency_days: int = 7
     khata_started_on: date
 
 
@@ -335,6 +336,17 @@ class QrSale(TableBase, table=True):
     sale_date: date = Field(index=True)
     amount: int
     txn_count: int
+
+
+class LoanScoreSnapshot(TableBase, table=True):
+    merchant_id: int = Field(foreign_key="merchant.id", index=True)
+    week_start: date = Field(index=True)
+    score: int
+    monthly_sales: int = 0
+    recovery_rate_pct: int = 0
+    paytm_share_pct: int = 0
+    khata_weeks: int = 0
+    loan_ready: bool = False
 
 
 class AuditEvent(TableBase, table=True):

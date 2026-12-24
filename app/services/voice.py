@@ -38,10 +38,11 @@ from app.models import (
     RequestedBy,
     Supplier,
 )
-from app.money import group_inr
+from app.money import format_inr, format_inr_short, group_inr
 from app.services import audit, sarvam_client
 from app.services import customers as customer_svc
 from app.services.intents import Intent, IntentType, SummaryType, parse_amount, parse_intent, parse_rules
+from app.services.loan import actionable_guidance, compute_readiness
 from app.services.khata import all_statuses, customer_status, outstanding
 from app.services.reminders import (
     BatchClosed,
@@ -463,6 +464,87 @@ def _summary(session: Session, merchant_id: int, kind: SummaryType | None, lang:
     return say("total", lang, intent, card, total=group_inr(total), count=count)
 
 
+_CHECKLIST_REASONS = {
+    "sales_history": ("3 mahine ki QR sale chahiye", "3 महीने की QR सेल चाहिए"),
+    "khata_active": ("Khata 4 hafte tak chalayein", "खाता 4 हफ्ते तक चलाएँ"),
+    "recovery": ("Udhaar recovery 30% se upar honi chahiye", "उधार रिकवरी 30% से ऊपर होनी चाहिए"),
+    "paytm_share": ("20% payment Paytm se aani chahiye", "20% पेमेंट Paytm से आनी चाहिए"),
+}
+
+_LOAN_AI_SYSTEM = """You are a loan advisor inside a kirana shop app. The shopkeeper asks you questions about their loan.
+You have their real business data below. Your job: ANSWER THEIR EXACT QUESTION. Do NOT repeat a generic summary.
+
+Response rules:
+- Read what they asked. Answer ONLY that. Different questions need different answers.
+- 2 sentences max. Talk like a friend, in simple Hinglish (Hindi words, Roman script).
+- Use ONLY the numbers given. Never invent amounts, rates, or percentages.
+- Never say "demo", "test", "report", or "HisabAI".
+- Do NOT use emojis.
+
+Question types and what to say:
+- "Loan mil sakta hai?" / "Loan ready?" -> Yes/no, score, amount if ready.
+- "Kitna loan milega?" / "Loan amount?" -> The exact suggested amount and what it is based on (sales or cash gap).
+- "1 lakh chahiye" / "Zyada loan chahiye" -> Can they get that much? Compare what they asked vs the max (suggested_loan). If they want more, explain WHY the cap is lower (monthly sales limit).
+- "Kyun nahi mil raha?" / "Kya kami hai?" -> Only the FAILED checklist items, with specific numbers and what to fix.
+- "Score kaise badhega?" / "Kya karu?" -> The single most impactful tip from the actionable tips.
+- "EMI kitni hogi?" / "Rate kya hai?" -> Say the lender decides the rate and EMI, not the app.
+- "Loan le lo" / "Apply karo" -> If ready, tell them to tap "Continue with lender" on the loan screen. If not, say what is missing.
+- Generic / unclear -> Score and one-line status (ready or what is missing)."""
+
+
+def _loan_ai_reply(r, transcript: str, lang: str) -> str | None:
+    guidance = actionable_guidance(r)
+    data = (
+        f"Score: {r.score}/100 | Loan ready: {'Yes' if r.loan_ready else 'No'}\n"
+        f"Suggested loan: {format_inr(r.suggested_loan) if r.suggested_loan else 'Not eligible'}\n"
+        f"Max possible (cap): {format_inr(r.cap)} (= half of monthly sales, up to 2 lakh)\n"
+        f"Monthly QR sales: {format_inr(r.monthly_sales)} | Months with sales: {r.months_of_sales}\n"
+        f"Udhaar baaki: {format_inr(r.udhaar_outstanding)} | Repaid 30d: {format_inr(r.repaid_30d)}\n"
+        f"Repaid via Paytm: {format_inr(r.repaid_via_paytm_30d)}\n"
+        f"Recovery rate: {round(r.recovery_rate * 100)}% | Paytm share: {round(r.paytm_share * 100)}%\n"
+        f"Cash gap: {format_inr(r.cash_gap)} | Loan sized by: {r.sized_by}\n"
+    )
+    checklist = ""
+    for c in r.checklist:
+        checklist += f"- {c.label}: {c.detail} [{'PASS' if c.passed else 'FAIL'}]\n"
+    tips = ""
+    if guidance:
+        for g in guidance:
+            tips += f"- {g.english}\n"
+
+    messages = [
+        {"role": "system", "content": _LOAN_AI_SYSTEM},
+        {"role": "user", "content": f"Shopkeeper said: \"{transcript}\"\n\nData:\n{data}\nChecklist:\n{checklist}"
+                                    + (f"\nActionable tips:\n{tips}" if tips else "")},
+    ]
+    try:
+        return sarvam_client.chat_text(messages, max_tokens=200)
+    except sarvam_client.AIUnavailable:
+        return None
+
+
+def _ask_loan(session: Session, merchant_id: int, lang: str, transcript: str = "") -> Reply:
+    r = compute_readiness(session, merchant_id)
+    failed = [c for c in r.checklist if not c.passed]
+    card = {"type": "loan", "score": r.score, "loan_ready": r.loan_ready,
+            "amount": r.suggested_loan, "navigate": "/app/loan",
+            "failed": [{"key": c.key, "label": _CHECKLIST_REASONS.get(c.key, (c.label, c.label))[0],
+                         "detail": c.detail} for c in failed]}
+
+    ai_text = _loan_ai_reply(r, transcript or "loan status batao", lang)
+    if ai_text:
+        return Reply(ai_text, ai_text, lang, IntentType.ASK_LOAN.value, card)
+
+    if r.loan_ready and r.suggested_loan > 0:
+        return say("loan_ready", lang, IntentType.ASK_LOAN.value, card,
+                   score=r.score, amount=group_inr(r.suggested_loan))
+    reasons_hi = ". ".join(_CHECKLIST_REASONS[c.key][0] for c in failed if c.key in _CHECKLIST_REASONS)
+    reasons_speak = ". ".join(_CHECKLIST_REASONS[c.key][1] for c in failed if c.key in _CHECKLIST_REASONS)
+    return say("loan_not_ready", lang, IntentType.ASK_LOAN.value, card,
+               score=r.score, reasons=reasons_hi or "Loan screen dekhein.",
+               reasons_speak=reasons_speak or "लोन स्क्रीन देखें।")
+
+
 # ---------- Doing what was confirmed ----------
 
 
@@ -605,6 +687,8 @@ def _dispatch(session: Session, merchant_id: int, st: ConvState, intent: Intent,
     if kind == IntentType.CANCEL:
         st.waiting = None
         return answer_pending(session, merchant_id, None, False, lang)
+    if kind == IntentType.ASK_LOAN:
+        return _ask_loan(session, merchant_id, lang, transcript)
     if kind == IntentType.PREPARE_BATCH:
         return _prepare_batch(session, merchant_id, lang)
     if kind == IntentType.ASK_SUMMARY:

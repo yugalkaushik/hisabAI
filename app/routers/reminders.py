@@ -161,3 +161,22 @@ async def send_one(request: Request, session: Session = Depends(get_session)):
         return _with_toast(response, outcome.message) if outcome.done else response
     return {"status": outcome.status, "message": outcome.message,
             "reminder_id": outcome.reminder.id if outcome.reminder else None}
+
+
+@router.post("/frequency")
+async def update_frequency(request: Request, session: Session = Depends(get_session)):
+    merchant = get_merchant(session)
+    body = await _payload(request)
+    days = int(body.get("days", 7))
+    if days < 1:
+        days = 1
+    if days > 30:
+        days = 30
+    merchant.reminder_frequency_days = days
+    session.add(merchant)
+    session.commit()
+    if _is_htmx(request):
+        response = Response(status_code=204)
+        response.headers["HX-Trigger"] = json.dumps({"toast": f"Reminder frequency set to every {days} days"})
+        return response
+    return {"frequency_days": days}

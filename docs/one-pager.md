@@ -3,7 +3,7 @@
 ## 1. Team and Theme
 
 **Team:** MegaByte · **Members:** Yugal Kaushik, Laeba Firdous
-**Theme:** Credit. Problem statement: *Credit for the merchant and the micro-enterprise.*
+**Theme:** Credit, grow the book and the segments Problem statement: *Credit for the merchant and the micro-enterprise.*
 
 ## 2. Customer and Problem
 

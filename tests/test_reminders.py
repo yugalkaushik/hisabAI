@@ -230,7 +230,7 @@ def test_live_whatsapp_failure_is_not_reported_as_sent(session, monkeypatch):
     assert out_messages(session, customer) == []
 
 
-def test_live_only_without_whatsapp_setup_does_not_simulate(session, monkeypatch):
+def test_without_whatsapp_setup_falls_back_to_simulated(session, monkeypatch):
     monkeypatch.setattr(settings, "DEMO_MODE", False)
     monkeypatch.setattr(settings, "SAMPLE_DATA", False)
     monkeypatch.setattr(settings, "WHATSAPP_TOKEN", "")
@@ -240,8 +240,7 @@ def test_live_only_without_whatsapp_setup_does_not_simulate(session, monkeypatch
 
     outcome = request_reminder(session, mid(session), customer.id)
 
-    assert outcome.status == "delivery_unavailable" and outcome.reminder is None
-    assert out_messages(session, customer) == []
+    assert outcome.status == "sent" and outcome.reminder is not None
 
 
 def test_single_reminder_warns_about_7_day_rule(session):

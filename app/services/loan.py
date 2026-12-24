@@ -15,12 +15,13 @@ from app.models import (
     EntrySource,
     EntryStatus,
     LedgerEntry,
+    LoanScoreSnapshot,
     Merchant,
     Payable,
     PayableStatus,
     QrSale,
 )
-from app.money import format_inr, round_down_to
+from app.money import format_inr, format_inr_short, group_inr, round_down_to
 from app.services.khata import all_statuses, outstanding
 
 MIN_LOAN = 25_000
@@ -183,6 +184,135 @@ def compute_readiness(session: Session, merchant_id: int, now: datetime | None =
         cap=int(cap),
         sized_by="cash_gap" if from_gap > from_sales else "sales",
     )
+
+
+# ---------- Score trend (weekly snapshots) ----------
+
+
+@dataclass(frozen=True)
+class TrendPoint:
+    week_label: str
+    score: int
+    loan_ready: bool
+
+
+def _week_start(d: date) -> date:
+    return d - timedelta(days=d.weekday())
+
+
+def record_snapshot(session: Session, merchant_id: int, r: LoanReadiness, now: datetime | None = None) -> None:
+    today = (now or now_ist()).date()
+    week = _week_start(today)
+    existing = session.exec(
+        select(LoanScoreSnapshot).where(
+            LoanScoreSnapshot.merchant_id == merchant_id, LoanScoreSnapshot.week_start == week
+        )
+    ).first()
+    if existing:
+        existing.score = r.score
+        existing.monthly_sales = r.monthly_sales
+        existing.recovery_rate_pct = round(r.recovery_rate * 100)
+        existing.paytm_share_pct = round(r.paytm_share * 100)
+        existing.khata_weeks = next((int(c.detail.split()[0]) for c in r.checklist if c.key == "khata_active"), 0)
+        existing.loan_ready = r.loan_ready
+        session.add(existing)
+    else:
+        session.add(LoanScoreSnapshot(
+            merchant_id=merchant_id,
+            week_start=week,
+            score=r.score,
+            monthly_sales=r.monthly_sales,
+            recovery_rate_pct=round(r.recovery_rate * 100),
+            paytm_share_pct=round(r.paytm_share * 100),
+            khata_weeks=next((int(c.detail.split()[0]) for c in r.checklist if c.key == "khata_active"), 0),
+            loan_ready=r.loan_ready,
+        ))
+    session.commit()
+
+
+def score_trend(session: Session, merchant_id: int, weeks: int = 8) -> list[TrendPoint]:
+    today = now_ist().date()
+    cutoff = _week_start(today) - timedelta(weeks=weeks)
+    rows = session.exec(
+        select(LoanScoreSnapshot)
+        .where(LoanScoreSnapshot.merchant_id == merchant_id, LoanScoreSnapshot.week_start >= cutoff)
+        .order_by(LoanScoreSnapshot.week_start)
+    ).all()
+    return [TrendPoint(r.week_start.strftime("%d %b"), r.score, r.loan_ready) for r in rows]
+
+
+# ---------- Actionable guidance ----------
+
+
+@dataclass(frozen=True)
+class Guidance:
+    key: str
+    hindi: str
+    english: str
+
+
+def actionable_guidance(r: LoanReadiness) -> list[Guidance]:
+    tips: list[Guidance] = []
+    for c in r.checklist:
+        if c.passed:
+            continue
+        if c.key == "sales_history":
+            gap = 3 - r.months_of_sales
+            if r.monthly_sales == 0:
+                tips.append(Guidance(
+                    "sales_history",
+                    "Paytm QR par sale shuru karein. 3 mahine ki history chahiye.",
+                    "Start accepting Paytm QR payments. 3 months of history needed.",
+                ))
+            else:
+                tips.append(Guidance(
+                    "sales_history",
+                    f"Abhi {r.months_of_sales} mahine ki QR sale hai. {gap} mahine aur chahiye.",
+                    f"You have {r.months_of_sales} months of QR sales. {gap} more months needed.",
+                ))
+        elif c.key == "khata_active":
+            weeks_now = int(c.detail.split()[0])
+            gap = 4 - weeks_now
+            tips.append(Guidance(
+                "khata_active",
+                f"Khata {weeks_now} hafte se active hai. {gap} hafte aur chalayein.",
+                f"Khata active for {weeks_now} weeks. Keep using it for {gap} more weeks.",
+            ))
+        elif c.key == "recovery":
+            current_pct = round(r.recovery_rate * 100)
+            if r.udhaar_outstanding > 0:
+                needed_repay = max(0, int(0.30 * (r.repaid_30d + r.udhaar_outstanding) - r.repaid_30d))
+                tips.append(Guidance(
+                    "recovery",
+                    f"Recovery rate {current_pct}% hai, 30% chahiye. "
+                    f"Agle 30 din mein {format_inr_short(needed_repay)} aur wapas aana chahiye. Reminder bhejein!",
+                    f"Recovery rate is {current_pct}%, need 30%. "
+                    f"Collect {format_inr_short(needed_repay)} more in the next 30 days. Send reminders!",
+                ))
+            else:
+                tips.append(Guidance(
+                    "recovery",
+                    f"Recovery rate {current_pct}% hai, 30% chahiye. Customers ko reminder bhejein.",
+                    f"Recovery rate is {current_pct}%, need 30%. Send reminders to customers.",
+                ))
+        elif c.key == "paytm_share":
+            current_pct = round(r.paytm_share * 100)
+            if r.repaid_30d > 0:
+                needed_paytm = max(0, int(0.20 * r.repaid_30d - r.repaid_via_paytm_30d))
+                tips.append(Guidance(
+                    "paytm_share",
+                    f"Paytm se {current_pct}% payment aayi, 20% chahiye. "
+                    f"{format_inr_short(needed_paytm)} aur Paytm QR ya pay link se aani chahiye.",
+                    f"Paytm share is {current_pct}%, need 20%. "
+                    f"Get {format_inr_short(needed_paytm)} more via Paytm QR or pay links.",
+                ))
+            else:
+                tips.append(Guidance(
+                    "paytm_share",
+                    f"Paytm se koi payment nahi aayi. Reminder mein pay link bhejein, customer Paytm se pay karega.",
+                    f"No payments via Paytm yet. Send reminders with pay links so customers pay through Paytm.",
+                ))
+    return tips
 
 
 # ---------- Offer and Key Fact Statement (demo, R22) ----------

@@ -225,6 +225,16 @@ VOICE: dict[str, dict[str, str]] = {
         "speak_hi": "ठीक है, रहने दिया।",
         "en": "Okay, cancelled.",
     },
+    "loan_ready": {
+        "display_hi": "Loan ready! Score {score}, ₹{amount} tak mil sakta hai.",
+        "speak_hi": "लोन रेडी! स्कोर {score}, ₹{amount} तक मिल सकता है।",
+        "en": "Loan ready! Score {score}, up to ₹{amount} available.",
+    },
+    "loan_not_ready": {
+        "display_hi": "Abhi loan nahi mil sakta. Score {score}. {reasons}",
+        "speak_hi": "अभी लोन नहीं मिल सकता। स्कोर {score}। {reasons_speak}",
+        "en": "Not loan-ready yet. Score {score}. {reasons}",
+    },
     "unknown": {
         "display_hi": "Maaf kijiye, samajh nahi aaya. Aise boliye: Ramesh ka kitna udhaar hai?",
         "speak_hi": "माफ़ कीजिए, समझ नहीं आया। ऐसे बोलिए: रमेश का कितना उधार है?",

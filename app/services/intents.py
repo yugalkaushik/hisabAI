@@ -30,6 +30,7 @@ class IntentType(str, Enum):
     SEND_REMINDER = "SEND_REMINDER"
     PREPARE_BATCH = "PREPARE_BATCH"
     ASK_SUMMARY = "ASK_SUMMARY"
+    ASK_LOAN = "ASK_LOAN"
     CONFIRM = "CONFIRM"
     CANCEL = "CANCEL"
     UNKNOWN = "UNKNOWN"
@@ -245,6 +246,10 @@ def parse_rules(text: str) -> Intent:
     if reminder:
         return Intent(intent=IntentType.SEND_REMINDER, customer_name=_customer_name(text))
 
+    if _has(t, ("loan", "karza", "karaz", "कर्ज़ा", "कर्ज", "ऋण", "कितना मिलेगा", "kitna milega", "loan milega",
+                "loan chahiye", "loan kitna", "loan status", "readiness")):
+        return Intent(intent=IntentType.ASK_LOAN)
+
     for kind, words in _SUMMARY_RULES:
         if _has(t, words) and (kind != SummaryType.TOTAL_UDHAAR or _has(t, ("udhaar", "udhar", "उधार", "baaki", "बाकी", "pending", "owed"))):
             return Intent(intent=IntentType.ASK_SUMMARY, summary_type=kind)
@@ -275,6 +280,7 @@ Intents:
 - SEND_REMINDER: send one customer a WhatsApp reminder ("Arif ko reminder bhejo").
 - PREPARE_BATCH: prepare tonight's reminders for everyone due ("aaj ke reminder taiyaar karo").
 - ASK_SUMMARY with summary_type TOTAL_UDHAAR ("kul kitna udhaar hai"), TODAY_COLLECTION ("aaj kitna wapas aaya"), TOP_DEBTORS ("sabse zyada kiska baaki hai"), SUPPLIER_DUES ("supplier ko kitna dena hai").
+- ASK_LOAN: asking about loan readiness, loan amount or loan status ("loan kitna milega", "mera loan status", "karza chahiye").
 - CONFIRM: yes to the question the app just asked ("haan", "ha", "sahi hai", "bhej do", "haan sab bhej do", "aamaam"). "Ramesh ko mat bhejo, baaki bhej do" is CONFIRM with exclude_customer_names ["Ramesh"].
 - CANCEL: no ("nahi", "mat karo", "cancel", "rehne do", "illa").
 - UNKNOWN: anything else.

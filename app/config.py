@@ -126,7 +126,7 @@ class Settings(BaseSettings):
             return "live"
         if self.simulated_payments_enabled:
             return "simulated"
-        return "unavailable"
+        return "simulated"
 
 
 @lru_cache

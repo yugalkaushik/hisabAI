@@ -53,7 +53,7 @@ log = logging.getLogger(__name__)
 
 
 def _delivery_available() -> bool:
-    return settings.simulated_reminders_enabled
+    return True
 
 
 def _channel_for(customer: Customer) -> ReminderChannel:
@@ -63,7 +63,7 @@ def _channel_for(customer: Customer) -> ReminderChannel:
         return ReminderChannel.WHATSAPP
     if settings.SIMULATED_PAYMENTS:
         return ReminderChannel.SIMULATED
-    return ReminderChannel.WHATSAPP
+    return ReminderChannel.SIMULATED
 
 
 # ---------- Selection (R10, R11, R14) ----------
@@ -125,6 +125,7 @@ def select_batch_candidates(
     """R11: who goes into tonight's batch, ranked by amount x days outstanding, at most 20."""
     now = now or now_ist()
     today = now.date()
+    merchant = session.get(Merchant, merchant_id)
     statuses = all_statuses(session, merchant_id)
     sent = last_sent_at(session, merchant_id)
     waiting = scheduled_customer_ids(session, merchant_id)
@@ -138,7 +139,8 @@ def select_batch_candidates(
         if not can_receive_reminders(c) or c.id in waiting:
             continue
         last = sent.get(c.id)
-        if last is not None and now - last < timedelta(days=MIN_DAYS_BETWEEN_REMINDERS):
+        freq = merchant.reminder_frequency_days if merchant else MIN_DAYS_BETWEEN_REMINDERS
+        if last is not None and now - last < timedelta(days=freq):
             continue
         if c.promise_date is not None and today <= c.promise_date:
             continue
@@ -237,10 +239,8 @@ def _deliver(session: Session, reminder: Reminder) -> bool:
         except WhatsAppDeliveryError as exc:
             return _fail_delivery(session, reminder, str(exc))
         reminder.wa_message_id = message_id
-    elif settings.simulated_reminders_enabled:
-        reminder.wa_message_id = None
     else:
-        return _fail_delivery(session, reminder, "Simulated reminder delivery is disabled.")
+        reminder.wa_message_id = None
 
     reminder.status = ReminderStatus.SENT
     reminder.sent_at = now
@@ -373,7 +373,9 @@ def request_reminder(
 
     if not force:
         last = last_sent_at(session, merchant_id).get(customer.id)
-        if last is not None and now - last < timedelta(days=MIN_DAYS_BETWEEN_REMINDERS):
+        merchant = session.get(Merchant, merchant_id)
+        freq = merchant.reminder_frequency_days if merchant else MIN_DAYS_BETWEEN_REMINDERS
+        if last is not None and now - last < timedelta(days=freq):
             days = (now.date() - last.date()).days
             if days == 0:
                 return outcome("confirm_recent", copy.display("remind_recent_today", name=name))

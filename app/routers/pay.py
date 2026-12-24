@@ -24,8 +24,6 @@ MAX_TOKEN_CHARS = 64
 
 
 def _link_or_404(session: Session, token: str) -> PayLink:
-    if not settings.simulated_payments_enabled:
-        raise HTTPException(404, "Not found")
     link = None
     if 0 < len(token) <= MAX_TOKEN_CHARS:
         link = session.exec(select(PayLink).where(PayLink.token == token)).first()

@@ -69,6 +69,9 @@ PHRASES = [
     ("நினைவூட்டல் அனுப்பு", "SEND_REMINDER", None, None, None, []),
     ("ஆமாம்", "CONFIRM", None, None, None, []),
     ("இல்லை", "CANCEL", None, None, None, []),
+    ("loan kitna milega", "ASK_LOAN", None, None, None, []),
+    ("mera karza status", "ASK_LOAN", None, None, None, []),
+    ("loan chahiye", "ASK_LOAN", None, None, None, []),
 ]
 
 
@@ -330,6 +333,16 @@ def test_demo_reset_forgets_the_conversation(client):
     assert voice.state_for(1).last_customer_id is not None
     client.post("/api/demo/reset")
     assert voice.state_for(1).last_customer_id is None
+
+
+def test_loan_voice_command(session):
+    merchant = session.exec(select(Merchant)).one()
+    reply = voice.handle_text(session, merchant.id, "loan kitna milega", "hi-IN")
+    assert reply.intent == "ASK_LOAN"
+    assert reply.card is not None
+    assert reply.card["type"] == "loan"
+    assert "score" in reply.card
+    assert reply.card["navigate"] == "/app/loan"
 
 
 def test_demo_reset_only_resets_the_request_database(client, engine):
